@@ -1199,6 +1199,27 @@ def test_method_rotate_euler():
     assert out.z == pytest.approx(0.4971350761081869)
 
 
+@pytest.mark.parametrize(
+    "vec",
+    [
+        vector.obj(x=0.4, y=0.5, z=0.6),
+        vector.obj(x=0.4, y=0.5, z=0.6, t=0.7),
+    ],
+)
+def test_method_rotate_euler_default(vec):
+    @numba.njit
+    def get_rotate_euler(vec, phi, theta, psi):
+        return vec.rotate_euler(phi, theta, psi)
+
+    out = get_rotate_euler(vec, 0.1, 0.2, 0.3)
+    assert isinstance(out, type(vec))
+    assert out.x == pytest.approx(0.5956646364506655)
+    assert out.y == pytest.approx(0.409927258162962)
+    assert out.z == pytest.approx(0.4971350761081869)
+    if isinstance(vec, vector.backends.object.VectorObject4D):
+        assert out.t == pytest.approx(0.7)
+
+
 def test_method_rotate_quaternion():
     @numba.njit
     def get_rotate_quaternion(vec, u, i, j, k):
