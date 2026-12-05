@@ -4554,8 +4554,9 @@ def _aztype(obj: VectorProtocolPlanar) -> type[Coordinates]:
     Determines the Azimuthal type of a vector for use in looking up a
     dispatched function.
     """
-    if hasattr(obj, "azimuthal"):
-        coord_type = type(obj.azimuthal)
+    coordinates = getattr(obj, "azimuthal", None)
+    if coordinates is not None:
+        coord_type = type(coordinates)
         cached = _aztype_cache.get(coord_type)
         if cached is not None:
             return cached
@@ -4571,8 +4572,9 @@ def _ltype(obj: VectorProtocolSpatial) -> type[Coordinates]:
     Determines the Longitudinal type of a vector for use in looking up a
     dispatched function.
     """
-    if hasattr(obj, "longitudinal"):
-        coord_type = type(obj.longitudinal)
+    coordinates = getattr(obj, "longitudinal", None)
+    if coordinates is not None:
+        coord_type = type(coordinates)
         cached = _ltype_cache.get(coord_type)
         if cached is not None:
             return cached
@@ -4588,8 +4590,9 @@ def _ttype(obj: VectorProtocolLorentz) -> type[Coordinates]:
     Determines the Temporal type of a vector for use in looking up a
     dispatched function.
     """
-    if hasattr(obj, "temporal"):
-        coord_type = type(obj.temporal)
+    coordinates = getattr(obj, "temporal", None)
+    if coordinates is not None:
+        coord_type = type(coordinates)
         cached = _ttype_cache.get(coord_type)
         if cached is not None:
             return cached
