@@ -16,6 +16,7 @@ import typing
 import numpy
 
 from vector._compute.lorentz import t
+from vector._compute.spatial import scale as scale3d
 from vector._methods import (
     AzimuthalRhoPhi,
     AzimuthalXY,
@@ -41,7 +42,7 @@ def xy_z_tau(lib, x, y, z, tau):
 
 
 def xy_theta_t(lib, x, y, theta, t):
-    return (x / t, y / t, theta)
+    return scale3d.xy_theta(lib, 1 / t, x, y, theta)
 
 
 def xy_theta_tau(lib, x, y, theta, tau):
@@ -49,7 +50,7 @@ def xy_theta_tau(lib, x, y, theta, tau):
 
 
 def xy_eta_t(lib, x, y, eta, t):
-    return (x / t, y / t, eta)
+    return scale3d.xy_eta(lib, 1 / t, x, y, eta)
 
 
 def xy_eta_tau(lib, x, y, eta, tau):
@@ -57,7 +58,7 @@ def xy_eta_tau(lib, x, y, eta, tau):
 
 
 def rhophi_z_t(lib, rho, phi, z, t):
-    return (rho / t, phi, z / t)
+    return scale3d.rhophi_z(lib, 1 / t, rho, phi, z)
 
 
 def rhophi_z_tau(lib, rho, phi, z, tau):
@@ -65,7 +66,7 @@ def rhophi_z_tau(lib, rho, phi, z, tau):
 
 
 def rhophi_theta_t(lib, rho, phi, theta, t):
-    return (rho / t, phi, theta)
+    return scale3d.rhophi_theta(lib, 1 / t, rho, phi, theta)
 
 
 def rhophi_theta_tau(lib, rho, phi, theta, tau):
@@ -75,7 +76,7 @@ def rhophi_theta_tau(lib, rho, phi, theta, tau):
 
 
 def rhophi_eta_t(lib, rho, phi, eta, t):
-    return (rho / t, phi, eta)
+    return scale3d.rhophi_eta(lib, 1 / t, rho, phi, eta)
 
 
 def rhophi_eta_tau(lib, rho, phi, eta, tau):
