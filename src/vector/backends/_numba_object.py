@@ -12,8 +12,6 @@ Every function should be made usable in Numba.
 
 from __future__ import annotations
 
-__lazy_modules__ = {"vector.backends._numba"}
-
 import operator
 
 import numba
