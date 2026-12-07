@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {"typing"}
+
 import types
 import typing
 

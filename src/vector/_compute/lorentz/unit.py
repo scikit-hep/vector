@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {"math", "numpy", "typing", "vector._compute.lorentz"}
+
 import typing
 from math import inf
 

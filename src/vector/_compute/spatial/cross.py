@@ -14,6 +14,13 @@ of the return signature indicates termination.
 
 from __future__ import annotations
 
+__lazy_modules__ = {
+    "numpy",
+    "typing",
+    "vector._compute.planar",
+    "vector._compute.spatial",
+}
+
 import typing
 
 import numpy

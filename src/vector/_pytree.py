@@ -8,6 +8,13 @@ PyTree integration for vector types (optree support).
 
 from __future__ import annotations
 
+__lazy_modules__ = {
+    "numpy",
+    "vector._methods",
+    "vector.backends.numpy",
+    "vector.backends.object",
+}
+
 import functools
 from functools import partial
 from typing import TYPE_CHECKING, Any

@@ -5,6 +5,17 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {
+    "importlib.metadata",
+    "packaging.version",
+    "vector._methods",
+    "vector._pytree",
+    "vector._version",
+    "vector.backends.awkward_constructors",
+    "vector.backends.numpy",
+    "vector.backends.object",
+}
+
 import importlib.metadata
 import typing
 

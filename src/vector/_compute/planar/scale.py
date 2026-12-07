@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {"numpy", "typing"}
+
 import typing
 
 import numpy

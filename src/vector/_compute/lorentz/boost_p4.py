@@ -17,6 +17,14 @@ or
 
 from __future__ import annotations
 
+__lazy_modules__ = {
+    "numpy",
+    "typing",
+    "vector._compute.lorentz",
+    "vector._compute.planar",
+    "vector._compute.spatial",
+}
+
 import typing
 
 import numpy
