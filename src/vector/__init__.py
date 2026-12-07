@@ -21,6 +21,7 @@ import typing
 
 import packaging.version
 
+import vector.backends  # noqa: F401
 from vector._methods import (
     Azimuthal,
     AzimuthalRhoPhi,

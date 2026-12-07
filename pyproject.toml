@@ -272,6 +272,7 @@ filterwarnings = [
 
 [tool.flake8-lazy.standalone]
 lazy-exclude-modules = [
+  "vector.backends",
   "vector.backends._numba",
   "vector.backends._numba_object",
 ]
