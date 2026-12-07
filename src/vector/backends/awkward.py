@@ -1452,6 +1452,94 @@ class MomentumAwkward4D(LorentzMomentum, VectorAwkward4D):
         return TemporalAwkward.from_momentum_fields(self)
 
 
+# coordinates stored as fields ################################################
+#
+# A coordinate property of a vector that stores that coordinate (and through it a momentum alias such
+# as ``pt`` or ``mass``) returns the field instead of dispatching a compute function that returns it
+# unchanged. Fields are matched as in ``from_fields`` and ``from_momentum_fields`` above.
+
+_AZIMUTHAL_FIELDS = ((("x", "y"), ("x", "y")), (("rho", "phi"), ("rho", "phi")))
+_AZIMUTHAL_MOMENTUM_FIELDS = (
+    (("x", "y"), ("x", "y")),
+    (("x", "py"), ("x", "y")),
+    (("px", "y"), ("x", "y")),
+    (("px", "py"), ("x", "y")),
+    (("rho", "phi"), ("rho", "phi")),
+    (("pt", "phi"), ("rho", "phi")),
+)
+_LONGITUDINAL_FIELDS = (("z", "z"), ("theta", "theta"), ("eta", "eta"))
+_LONGITUDINAL_MOMENTUM_FIELDS = (
+    ("z", "z"),
+    ("pz", "z"),
+    ("theta", "theta"),
+    ("eta", "eta"),
+)
+_TEMPORAL_FIELDS = (("t", "t"), ("tau", "tau"))
+_TEMPORAL_MOMENTUM_FIELDS = (
+    ("t", "t"),
+    ("E", "t"),
+    ("e", "t"),
+    ("energy", "t"),
+    ("tau", "tau"),
+    ("M", "tau"),
+    ("m", "tau"),
+    ("mass", "tau"),
+)
+
+
+@functools.lru_cache(maxsize=256)
+def _stored_coordinates(fields: tuple[str, ...], momentum: bool) -> dict[str, str]:
+    """The name of the field that stores each coordinate stored in ``fields``."""
+    names = set(fields)
+    stored: dict[str, str] = {}
+    for (first, second), (coordinate1, coordinate2) in (
+        _AZIMUTHAL_MOMENTUM_FIELDS if momentum else _AZIMUTHAL_FIELDS
+    ):
+        if first in names and second in names:
+            stored[coordinate1] = first
+            stored[coordinate2] = second
+            break
+    for group in (
+        (_LONGITUDINAL_MOMENTUM_FIELDS, _TEMPORAL_MOMENTUM_FIELDS)
+        if momentum
+        else (_LONGITUDINAL_FIELDS, _TEMPORAL_FIELDS)
+    ):
+        for field, coordinate in group:
+            if field in names:
+                stored[coordinate] = field
+                break
+    return stored
+
+
+def _stored_or_computed(coordinate: str, computed: property) -> property:
+    """``computed``, or the field when ``coordinate`` is stored in one."""
+    compute = computed.fget
+
+    def fget(self: typing.Any) -> typing.Any:
+        field = _stored_coordinates(tuple(self.fields), isinstance(self, Momentum)).get(
+            coordinate
+        )
+        if field is None:
+            return compute(self)  # type: ignore[misc]
+        return _touch(self[field])
+
+    return property(fget, doc=computed.__doc__)
+
+
+for _cls, _coordinates in (
+    (VectorAwkward2D, ("x", "y", "rho", "phi")),
+    (VectorAwkward3D, ("x", "y", "rho", "phi", "z", "theta", "eta")),
+    (VectorAwkward4D, ("x", "y", "rho", "phi", "z", "theta", "eta", "t", "tau")),
+):
+    for _coordinate in _coordinates:
+        setattr(
+            _cls,
+            _coordinate,
+            _stored_or_computed(_coordinate, getattr(_cls, _coordinate)),
+        )
+del _cls, _coordinates, _coordinate
+
+
 # ak.Array and ak.Record subclasses ###########################################
 
 
