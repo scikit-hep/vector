@@ -1446,3 +1446,23 @@ def test_gathered_arrays_keep_behavior_and_attrs():
     assert gathered[0].behavior is x.behavior
     assert gathered[0].attrs == {"note": "kept"}
     assert gathered[0].to_list() == x.to_list()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"x": 3.0, "py": 4.0, "z": 0.0, "E": 10.0},
+        {"px": 3.0, "y": 4.0, "z": 0.0, "e": 10.0},
+        {"px": 3.0, "py": 4.0, "pz": 0.0, "M": 75**0.5},
+        {"px": 3.0, "py": 4.0, "pz": 0.0, "m": 75**0.5},
+        {"px": 3.0, "py": 4.0, "pz": 0.0, "mass": 75**0.5},
+    ],
+)
+def test_momentum_field_synonyms(fields):
+    vec = vector.zip({name: [[value]] for name, value in fields.items()})
+
+    for name, value in fields.items():
+        assert ak.to_list(getattr(vec, name)) == [[value]]
+    assert ak.to_list(vec.pt) == [[5.0]]
+    assert vec.E[0, 0] == pytest.approx(10.0)
+    assert vec.mass[0, 0] == pytest.approx(75**0.5)
