@@ -2712,19 +2712,18 @@ class Vector(VectorProtocol):
     ) -> vector.MomentumObject4D: ...
 
     @typing.overload
-    def __new__(cls, __azimuthal: Azimuthal) -> Vector: ...
+    def __new__(cls, azimuthal: Azimuthal, /) -> Vector: ...
 
     @typing.overload
-    def __new__(
-        cls, __azimuthal: Azimuthal, __longitudinal: Longitudinal
-    ) -> Vector: ...
+    def __new__(cls, azimuthal: Azimuthal, longitudinal: Longitudinal, /) -> Vector: ...
 
     @typing.overload
     def __new__(
         cls,
-        __azimuthal: Azimuthal,
-        __longitudinal: Longitudinal,
-        __temporal: Temporal,
+        azimuthal: Azimuthal,
+        longitudinal: Longitudinal,
+        temporal: Temporal,
+        /,
     ) -> Vector: ...
 
     def __new__(cls, *args: typing.Any, **kwargs: float) -> Vector:  # noqa: PYI034
