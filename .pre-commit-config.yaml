@@ -73,3 +73,10 @@ repos:
       - id: zizmor
         files: "^\\.github"
         args: [--persona=pedantic]
+
+  - repo: https://github.com/henryiii/flake8-lazy
+    rev: v1.0.0
+    hooks:
+      - id: flake8-lazy
+        args: [--apply=set]
+        files: ^src/

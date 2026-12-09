@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {"contextlib", "vector._typeutils"}
+
 import functools
 import typing
 from contextlib import suppress
