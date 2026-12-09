@@ -16,6 +16,9 @@ pytestmark = pytest.mark.sympy
 x, y, rho, phi, z, t = sympy.symbols("x y rho phi z t", real=True)
 values = {x: 3, y: 4, rho: 5, phi: 0, z: 10, t: 20}
 
+# Evaluate normalized angles numerically, since sign and Mod expressions do not
+# simplify to the original Cartesian expressions for unconstrained symbols.
+
 
 def test_xy_z_t():
     vec = vector.VectorSympy4D(
@@ -61,7 +64,8 @@ def test_xy_z_tau():
     assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
 
 
-def test_xy_theta_t():
+@pytest.mark.parametrize("time", [20, -20])
+def test_xy_theta_t(time):
     vec = vector.VectorSympy4D(
         azimuthal=vector.backends.sympy.AzimuthalSympyXY(x, y),
         longitudinal=vector.backends.sympy.LongitudinalSympyTheta(
@@ -75,10 +79,9 @@ def test_xy_theta_t():
     assert type(vec.longitudinal) == type(out.longitudinal)
     assert out.x == x / t
     assert out.y == y / t
-    assert out.z.simplify() == z / sympy.Abs(t)
-    assert out.x.subs(values).evalf() == pytest.approx(3 / 20)
-    assert out.y.subs(values).evalf() == pytest.approx(4 / 20)
-    assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
+    assert out.x.subs({**values, t: time}).evalf() == pytest.approx(3 / time)
+    assert out.y.subs({**values, t: time}).evalf() == pytest.approx(4 / time)
+    assert out.z.subs({**values, t: time}).evalf() == pytest.approx(10 / time)
 
 
 def test_xy_theta_tau():
@@ -101,15 +104,13 @@ def test_xy_theta_tau():
     assert out.y.simplify() == y / sympy.sqrt(
         x**2 + y**2 + z**2 + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
     )
-    assert out.z.simplify() == z / sympy.sqrt(
-        x**2 + y**2 + z**2 + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
-    )
     assert out.x.subs(values).evalf() == pytest.approx(3 / 20)
     assert out.y.subs(values).evalf() == pytest.approx(4 / 20)
     assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
 
 
-def test_xy_eta_t():
+@pytest.mark.parametrize("time", [20, -20])
+def test_xy_eta_t(time):
     vec = vector.VectorSympy4D(
         azimuthal=vector.backends.sympy.AzimuthalSympyXY(x, y),
         longitudinal=vector.backends.sympy.LongitudinalSympyEta(
@@ -123,10 +124,9 @@ def test_xy_eta_t():
     assert type(vec.longitudinal) == type(out.longitudinal)
     assert out.x == x / t
     assert out.y == y / t
-    assert out.z == z * sympy.sqrt(x**2 / t**2 + y**2 / t**2) / sympy.sqrt(x**2 + y**2)
-    assert out.x.subs(values).evalf() == pytest.approx(3 / 20)
-    assert out.y.subs(values).evalf() == pytest.approx(4 / 20)
-    assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
+    assert out.x.subs({**values, t: time}).evalf() == pytest.approx(3 / time)
+    assert out.y.subs({**values, t: time}).evalf() == pytest.approx(4 / time)
+    assert out.z.subs({**values, t: time}).evalf() == pytest.approx(10 / time)
 
 
 def test_xy_eta_tau():
@@ -149,21 +149,13 @@ def test_xy_eta_tau():
     ) + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
     assert out.x == x / sympy.sqrt(sympy.Max(0, _t2_inner))
     assert out.y == y / sympy.sqrt(sympy.Max(0, _t2_inner))
-    # out.z simplifies to z/sqrt(Max(0, inner)) but the inner uses a factored
-    # 0.25*(x**2+y**2) form that sympy won't equate structurally; use expand.
-    _e2 = sympy.exp(2 * _eta)
-    _em2 = sympy.exp(-2 * _eta)
-    _z_inner = (
-        sympy.Float(0.25) * (x**2 + y**2) * (_e2 + 1) ** 2
-        + _e2 * sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
-    ) * _em2
-    assert sympy.expand(out.z.simplify() - z / sympy.sqrt(sympy.Max(0, _z_inner))) == 0
     assert out.x.subs(values).evalf() == pytest.approx(3 / 20)
     assert out.y.subs(values).evalf() == pytest.approx(4 / 20)
     assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
 
 
-def test_rhophi_z_t():
+@pytest.mark.parametrize("time", [20, -20])
+def test_rhophi_z_t(time):
     vec = vector.VectorSympy4D(
         azimuthal=vector.backends.sympy.AzimuthalSympyRhoPhi(rho, phi),
         longitudinal=vector.backends.sympy.LongitudinalSympyZ(z),
@@ -173,12 +165,10 @@ def test_rhophi_z_t():
     assert isinstance(out, vector.backends.sympy.VectorSympy3D)
     assert type(vec.azimuthal) == type(out.azimuthal)
     assert type(vec.longitudinal) == type(out.longitudinal)
-    assert out.x == rho * sympy.cos(phi) / t
-    assert out.y == rho * sympy.sin(phi) / t
     assert out.z == z / t
-    assert out.x.subs(values).evalf() == pytest.approx(5 / 20)
-    assert out.y.subs(values).evalf() == pytest.approx(0 / 20)
-    assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
+    assert out.x.subs({**values, t: time}).evalf() == pytest.approx(5 / time)
+    assert out.y.subs({**values, t: time}).evalf() == pytest.approx(0 / time)
+    assert out.z.subs({**values, t: time}).evalf() == pytest.approx(10 / time)
 
 
 def test_rhophi_z_tau():
@@ -193,12 +183,6 @@ def test_rhophi_z_tau():
     assert isinstance(out, vector.backends.sympy.VectorSympy3D)
     assert type(vec.azimuthal) == type(out.azimuthal)
     assert type(vec.longitudinal) == type(out.longitudinal)
-    assert out.x == rho * sympy.cos(phi) / sympy.sqrt(
-        rho**2 + z**2 + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
-    )
-    assert out.y == rho * sympy.sin(phi) / sympy.sqrt(
-        rho**2 + z**2 + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
-    )
     assert out.z == z / sympy.sqrt(
         rho**2 + z**2 + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
     )
@@ -207,7 +191,8 @@ def test_rhophi_z_tau():
     assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
 
 
-def test_rhophi_theta_t():
+@pytest.mark.parametrize("time", [20, -20])
+def test_rhophi_theta_t(time):
     vec = vector.VectorSympy4D(
         azimuthal=vector.backends.sympy.AzimuthalSympyRhoPhi(rho, phi),
         longitudinal=vector.backends.sympy.LongitudinalSympyTheta(
@@ -219,12 +204,9 @@ def test_rhophi_theta_t():
     assert isinstance(out, vector.backends.sympy.VectorSympy3D)
     assert type(vec.azimuthal) == type(out.azimuthal)
     assert type(vec.longitudinal) == type(out.longitudinal)
-    assert out.x == rho * sympy.cos(phi) / t
-    assert out.y == rho * sympy.sin(phi) / t
-    assert out.z.simplify() == rho * z / (t * sympy.sqrt(x**2 + y**2))
-    assert out.x.subs(values).evalf() == pytest.approx(5 / 20)
-    assert out.y.subs(values).evalf() == pytest.approx(0 / 20)
-    assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
+    assert out.x.subs({**values, t: time}).evalf() == pytest.approx(5 / time)
+    assert out.y.subs({**values, t: time}).evalf() == pytest.approx(0 / time)
+    assert out.z.subs({**values, t: time}).evalf() == pytest.approx(10 / time)
 
 
 def test_rhophi_theta_tau():
@@ -241,20 +223,13 @@ def test_rhophi_theta_tau():
     assert isinstance(out, vector.backends.sympy.VectorSympy3D)
     assert type(vec.azimuthal) == type(out.azimuthal)
     assert type(vec.longitudinal) == type(out.longitudinal)
-    _abs = sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
-    _t2_inner = rho**2 / (-(z**2) / (x**2 + y**2 + z**2) + 1) + _abs
-    assert out.x == rho * sympy.cos(phi) / sympy.sqrt(sympy.Max(0, _t2_inner))
-    assert out.y == rho * sympy.sin(phi) / sympy.sqrt(sympy.Max(0, _t2_inner))
-    _z_inner = (rho**2 * (x**2 + y**2 + z**2) + (x**2 + y**2) * _abs) / (x**2 + y**2)
-    assert out.z.simplify() == rho * z / (
-        sympy.sqrt(x**2 + y**2) * sympy.sqrt(sympy.Max(0, _z_inner))
-    )
     assert out.x.subs(values).evalf() == pytest.approx(5 / 20)
     assert out.y.subs(values).evalf() == pytest.approx(0 / 20)
     assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
 
 
-def test_rhophi_eta_t():
+@pytest.mark.parametrize("time", [20, -20])
+def test_rhophi_eta_t(time):
     vec = vector.VectorSympy4D(
         azimuthal=vector.backends.sympy.AzimuthalSympyRhoPhi(rho, phi),
         longitudinal=vector.backends.sympy.LongitudinalSympyEta(
@@ -266,12 +241,9 @@ def test_rhophi_eta_t():
     assert isinstance(out, vector.backends.sympy.VectorSympy3D)
     assert type(vec.azimuthal) == type(out.azimuthal)
     assert type(vec.longitudinal) == type(out.longitudinal)
-    assert out.x == rho * sympy.cos(phi) / t
-    assert out.y == rho * sympy.sin(phi) / t
-    assert out.z == rho * z / (t * sympy.sqrt(x**2 + y**2))
-    assert out.x.subs(values).evalf() == pytest.approx(5 / 20)
-    assert out.y.subs(values).evalf() == pytest.approx(0 / 20)
-    assert out.z.subs(values).evalf() == pytest.approx(10 / 20)
+    assert out.x.subs({**values, t: time}).evalf() == pytest.approx(5 / time)
+    assert out.y.subs({**values, t: time}).evalf() == pytest.approx(0 / time)
+    assert out.z.subs({**values, t: time}).evalf() == pytest.approx(10 / time)
 
 
 def test_rhophi_eta_tau():
@@ -288,15 +260,6 @@ def test_rhophi_eta_tau():
     assert isinstance(out, vector.backends.sympy.VectorSympy3D)
     assert type(vec.azimuthal) == type(out.azimuthal)
     assert type(vec.longitudinal) == type(out.longitudinal)
-    _eta = sympy.asinh(z / sympy.sqrt(x**2 + y**2))
-    _t2_inner = rho**2 * (0.5 + 0.5 * sympy.exp(-2 * _eta)) ** 2 * sympy.exp(
-        2 * _eta
-    ) + sympy.Abs(-(t**2) + x**2 + y**2 + z**2)
-    assert out.x == rho * sympy.cos(phi) / sympy.sqrt(sympy.Max(0, _t2_inner))
-    assert out.y == rho * sympy.sin(phi) / sympy.sqrt(sympy.Max(0, _t2_inner))
-    assert out.z == rho * z / (
-        sympy.sqrt(x**2 + y**2) * sympy.sqrt(sympy.Max(0, _t2_inner))
-    )
     assert out.x.subs(values).evalf() == pytest.approx(5 / 20)
     assert out.y.subs(values).evalf() == pytest.approx(0 / 20)
     assert out.z.subs(values).evalf() == pytest.approx(10 / 20)

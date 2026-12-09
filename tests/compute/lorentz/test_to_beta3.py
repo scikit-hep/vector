@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+import vector.backends.numpy
 import vector.backends.object
 
 
@@ -188,3 +189,25 @@ def test_rhophi_eta_tau():
     assert out.x == pytest.approx(5 / 20)
     assert out.y == pytest.approx(0 / 20)
     assert out.z == pytest.approx(10 / 20)
+
+
+@pytest.mark.parametrize("backend", ["object", "numpy"])
+@pytest.mark.parametrize("azimuthal", ["xy", "rhophi"])
+@pytest.mark.parametrize("longitudinal", ["z", "theta", "eta"])
+@pytest.mark.parametrize("time", [5.0, -5.0, 10.0, -10.0])
+def test_signed_time(backend, azimuthal, longitudinal, time):
+    coordinates = {"x": 0.0, "y": 3.0, "z": 4.0, "t": time}
+    if backend == "object":
+        vec = vector.obj(**coordinates)
+    else:
+        vec = vector.array({name: [value] for name, value in coordinates.items()})
+    vec = getattr(vec, "to_" + azimuthal + longitudinal + "t")()
+
+    out = vec.to_beta3()
+    assert type(out.azimuthal) == type(vec.azimuthal)
+    assert type(out.longitudinal) == type(vec.longitudinal)
+    assert out.x == pytest.approx(0)
+    assert out.y == pytest.approx(3 / time)
+    assert out.z == pytest.approx(4 / time)
+    assert out.rho == pytest.approx(3 / abs(time))
+    assert out.mag == pytest.approx(5 / abs(time))
