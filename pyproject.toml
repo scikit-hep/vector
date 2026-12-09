@@ -267,6 +267,13 @@ filterwarnings = [
   "ignore::UserWarning",
 ]
 
+[tool.flake8-lazy.standalone]
+lazy-exclude-modules = [
+  "vector.backends",
+  "vector.backends._numba",
+  "vector.backends._numba_object",
+]
+
 [tool.mypy]
 files = [
   "src/vector",

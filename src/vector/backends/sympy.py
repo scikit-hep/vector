@@ -16,6 +16,8 @@ will have these behaviors built in (and will pass them to any derived objects).
 
 from __future__ import annotations
 
+__lazy_modules__ = {"numpy", "sympy", "typing"}
+
 import typing
 
 import numpy

@@ -5,11 +5,23 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {
+    "importlib.metadata",
+    "packaging.version",
+    "vector._methods",
+    "vector._pytree",
+    "vector._version",
+    "vector.backends.awkward_constructors",
+    "vector.backends.numpy",
+    "vector.backends.object",
+}
+
 import importlib.metadata
 import typing
 
 import packaging.version
 
+import vector.backends  # noqa: F401
 from vector._methods import (
     Azimuthal,
     AzimuthalRhoPhi,
@@ -68,40 +80,31 @@ def _import_awkward() -> None:
         raise ImportError(msg)
 
 
-try:
-    import awkward
+def _module_available(name: str) -> bool:
+    import importlib.util
 
-    _import_awkward()
-except ImportError:  # pragma: no cover - exercised only without awkward installed
-    awkward = None
-    if not typing.TYPE_CHECKING:
-        VectorAwkward = None
-        awkward_transform = None
-else:
-    from vector.backends.awkward import VectorAwkward, awkward_transform
+    try:
+        spec = importlib.util.find_spec(name)
+    except (ImportError, ValueError):  # pragma: no cover - defensive
+        return False
+    return spec is not None and spec.loader is not None
 
-try:
-    import sympy  # type: ignore[import-untyped]
-except ImportError:  # pragma: no cover - exercised only without sympy installed
-    sympy = None
-    if not typing.TYPE_CHECKING:
-        VectorSympy = None
-        MomentumSympy2D = None
-        MomentumSympy3D = None
-        MomentumSympy4D = None
-        VectorSympy2D = None
-        VectorSympy3D = None
-        VectorSympy4D = None
-else:
-    from vector.backends.sympy import (
-        MomentumSympy2D,
-        MomentumSympy3D,
-        MomentumSympy4D,
-        VectorSympy,
-        VectorSympy2D,
-        VectorSympy3D,
-        VectorSympy4D,
-    )
+
+_HAS_AWKWARD = _module_available("awkward")
+_HAS_SYMPY = _module_available("sympy")
+
+if not _HAS_AWKWARD and not typing.TYPE_CHECKING:
+    VectorAwkward = None
+    awkward_transform = None
+
+if not _HAS_SYMPY and not typing.TYPE_CHECKING:
+    VectorSympy = None
+    MomentumSympy2D = None
+    MomentumSympy3D = None
+    MomentumSympy4D = None
+    VectorSympy2D = None
+    VectorSympy3D = None
+    VectorSympy4D = None
 
 __all__: tuple[str, ...] = (
     "Array",
@@ -176,11 +179,49 @@ _SYMPY_NAMES = frozenset(
 
 def __dir__() -> tuple[str, ...]:
     excluded: set[str] = set()
-    if awkward is None:
+    awkward_available = globals().get("awkward", _HAS_AWKWARD)
+    sympy_available = globals().get("sympy", _HAS_SYMPY)
+    if awkward_available is None or awkward_available is False:
         excluded |= _AWKWARD_NAMES
-    if sympy is None:
+    if sympy_available is None or sympy_available is False:
         excluded |= _SYMPY_NAMES
     return tuple(s for s in __all__ if s not in excluded)
+
+
+def __getattr__(name: str) -> typing.Any:
+    if name in _AWKWARD_NAMES:
+        if not _HAS_AWKWARD:
+            value = None
+        else:
+            from vector.backends import awkward as _awkward_backend
+
+            value = getattr(_awkward_backend, name)
+    elif name in _SYMPY_NAMES:
+        if not _HAS_SYMPY:
+            value = None
+        else:
+            from vector.backends import sympy as _sympy_backend
+
+            value = getattr(_sympy_backend, name)
+    elif name == "awkward":
+        if not _HAS_AWKWARD:
+            value = None
+        else:
+            import awkward as _awkward_module
+
+            value = _awkward_module
+    elif name == "sympy":
+        if not _HAS_SYMPY:
+            value = None
+        else:
+            import sympy as _sympy_module  # type: ignore[import-untyped]
+
+            value = _sympy_module
+    else:
+        msg = f"module {__name__!r} has no attribute {name!r}"
+        raise AttributeError(msg)
+    globals()[name] = value
+    return value
 
 
 def register_numba() -> None:
