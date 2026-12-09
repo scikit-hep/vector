@@ -2127,6 +2127,8 @@ def VectorObject34DType_rotate_euler(v, phi, theta, psi, order="zxz"):
             pass
         elif isinstance(order, numba.types.StringLiteral):
             order = order.literal_value
+        elif isinstance(order, numba.types.Omitted):
+            order = order.value
         elif isinstance(order, (numba.types.UnicodeType, numba.types.Bytes)):
             raise numba.TypingError(
                 "'order' argument for 'rotate_euler' must be a compile-time string"
