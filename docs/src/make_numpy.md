@@ -45,3 +45,20 @@ To create a NumPy array of vectors,
 ```{eval-rst}
 .. autoclass:: vector.MomentumNumpy4D
 ```
+
+## Updating a stored coordinate
+
+Selecting one vector from a one-dimensional array gives you a Python vector object with its own coordinates. To update the array, select a stored coordinate first and then index it.
+
+```pycon
+>>> import vector
+>>> v = vector.array({"x": [1.0, 2.0], "y": [3.0, 4.0]})
+>>> v[1].x = 25.0
+>>> v.x.tolist()
+[1.0, 2.0]
+>>> v.x[1] = 25.0
+>>> v.x.tolist()
+[1.0, 25.0]
+```
+
+For an array stored in polar coordinates, update `rho` or `phi` this way. Its Cartesian coordinates `x` and `y` are calculated from those fields.
