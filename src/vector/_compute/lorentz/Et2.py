@@ -37,7 +37,11 @@ from vector._methods import (
 
 def xy_z_t(lib, x, y, z, t):
     pt2 = x**2 + y**2
-    return t**2 * pt2 / (pt2 + z**2)
+    # Guard the at-rest case (pt2 + z**2 == 0): a bare scalar 0/0 raises
+    # ZeroDivisionError on the object backend, while the NumPy backend yields
+    # nan. lib.maximum is a no-op for a positive denominator and lifts the
+    # zero case so the division flows through as nan on every backend.
+    return t**2 * pt2 / lib.maximum(pt2 + z**2, 0.0 * pt2)
 
 
 def xy_z_tau(lib, x, y, z, tau):
@@ -63,7 +67,8 @@ def xy_eta_tau(lib, x, y, eta, tau):
 
 def rhophi_z_t(lib, rho, phi, z, t):
     pt2 = rho**2
-    return t**2 * pt2 / (pt2 + z**2)
+    # Same at-rest guard as xy_z_t: keep 0/0 flowing through as nan.
+    return t**2 * pt2 / lib.maximum(pt2 + z**2, 0.0 * pt2)
 
 
 def rhophi_z_tau(lib, rho, phi, z, tau):

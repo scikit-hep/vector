@@ -143,3 +143,21 @@ def test_negative_energy_sign_consistency():
         vector.obj(pt=base.pt, phi=base.phi, eta=base.eta, E=E),
     ):
         assert vec.Et == pytest.approx(expected)
+
+
+def test_xy_z_t_at_rest():
+    vec = vector.backends.object.MomentumObject4D(
+        vector.backends.object.AzimuthalObjectXY(0, 0),
+        vector.backends.object.LongitudinalObjectZ(0),
+        vector.backends.object.TemporalObjectT(5),
+    )
+    assert vec.Et != vec.Et  # nan != nan
+
+
+def test_rhophi_z_t_at_rest():
+    vec = vector.backends.object.MomentumObject4D(
+        vector.backends.object.AzimuthalObjectRhoPhi(0, 0),
+        vector.backends.object.LongitudinalObjectZ(0),
+        vector.backends.object.TemporalObjectT(5),
+    )
+    assert vec.Et != vec.Et  # nan != nan
