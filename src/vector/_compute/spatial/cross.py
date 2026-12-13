@@ -144,10 +144,17 @@ def dispatch(v1: typing.Any, v2: typing.Any) -> typing.Any:
     )
     with numpy.errstate(all="ignore"):
         handler = _handler_of(v1, v2)
+        lib = _lib_of(v1, v2)
+        cross_with_record_options = getattr(handler, "_cross_with_record_options", None)
+        if cross_with_record_options is not None:
+            option_result = cross_with_record_options(v1, v2)
+            if option_result is not None:
+                return option_result
+
         return handler._wrap_result(
             _flavor_of(v1, v2),
             handler._wrap_dispatched_function(function)(
-                _lib_of(v1, v2),
+                lib,
                 *v1.azimuthal.elements,
                 *v1.longitudinal.elements,
                 *v2.azimuthal.elements,
