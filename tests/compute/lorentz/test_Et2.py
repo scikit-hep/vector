@@ -116,3 +116,21 @@ def test_rhophi_eta_tau():
         vector.backends.object.TemporalObjectTau(16.583123951777),
     )
     assert vec.Et2 == pytest.approx(80)
+
+
+def test_xy_z_t_at_rest():
+    vec = vector.backends.object.MomentumObject4D(
+        vector.backends.object.AzimuthalObjectXY(0, 0),
+        vector.backends.object.LongitudinalObjectZ(0),
+        vector.backends.object.TemporalObjectT(5),
+    )
+    assert vec.Et2 != vec.Et2  # nan != nan
+
+
+def test_rhophi_z_t_at_rest():
+    vec = vector.backends.object.MomentumObject4D(
+        vector.backends.object.AzimuthalObjectRhoPhi(0, 0),
+        vector.backends.object.LongitudinalObjectZ(0),
+        vector.backends.object.TemporalObjectT(5),
+    )
+    assert vec.Et2 != vec.Et2  # nan != nan
