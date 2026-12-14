@@ -72,7 +72,12 @@ from vector._methods import (
     _temporal_fields,
 )
 from vector._typeutils import BoolCollection, Protocol, ScalarCollection
-from vector.backends.numpy import VectorNumpy2D, VectorNumpy3D, VectorNumpy4D
+from vector.backends.numpy import (
+    VectorNumpy2D,
+    VectorNumpy3D,
+    VectorNumpy4D,
+    _nonzero_mask,
+)
 from vector.backends.object import (
     AzimuthalObjectRhoPhi,
     AzimuthalObjectXY,
@@ -2356,13 +2361,7 @@ def _reduce_count_nonzero(
     | MomentumArray4D,
     mask_identity: bool,
 ) -> ScalarCollection:
-    is_nonzero = array.rho2 != 0
-    if isinstance(array, Spatial):
-        is_nonzero = numpy.logical_or(is_nonzero, array.z != 0)
-    if isinstance(array, Lorentz):
-        is_nonzero = numpy.logical_or(is_nonzero, array.t2 != 0)
-
-    return ak.count_nonzero(is_nonzero, axis=1)
+    return ak.count_nonzero(_nonzero_mask(array), axis=1)
 
 
 for reducer, impl in (
