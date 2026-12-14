@@ -660,6 +660,23 @@ def test_count_nonzero_2d(backend):
     reason="record reducers were added before awkward==2.2.3, but had some bugs",
 )
 @pytest.mark.parametrize("backend", ["cpu", "typetracer"])
+def test_count_nonzero_narrow_coordinates(backend):
+    v = vector.zip(
+        {
+            "x": np.array([[16, 0], [0, 0]], dtype=np.int8),
+            "y": np.array([[0, 16], [0, 0]], dtype=np.int8),
+            "z": np.zeros((2, 2)),
+            "t": np.array([[0, 0], [1e-25, 0]], dtype=np.float32),
+        }
+    )
+    _assert(ak.count_nonzero(ak.to_backend(v, backend), axis=1), [2, 1], backend)
+
+
+@pytest.mark.skipif(
+    awkward_without_record_reducers,
+    reason="record reducers were added before awkward==2.2.3, but had some bugs",
+)
+@pytest.mark.parametrize("backend", ["cpu", "typetracer"])
 def test_count_nonzero_3d(backend):
     assert_backend = functools.partial(_assert, backend=backend)
 

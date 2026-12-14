@@ -101,19 +101,27 @@ def _reduce_sum(
     return array(fields)
 
 
-def _reduce_count_nonzero(
-    a: T, axis: int | None = None, *, keepdims: bool = False
-) -> ScalarCollection:
-    if isinstance(a, Planar):
-        is_nonzero = a.rho2 != 0
+def _nonzero_mask(a: Planar) -> BoolCollection:
+    # Squaring can wrap narrow integers or underflow small floats to zero.
+    azimuthal = a.azimuthal
+    if isinstance(azimuthal, AzimuthalXY):
+        is_nonzero = numpy.logical_or(azimuthal.x != 0, azimuthal.y != 0)
     else:
-        raise AssertionError
+        assert isinstance(azimuthal, AzimuthalRhoPhi)
+        is_nonzero = azimuthal.rho != 0
     if isinstance(a, Spatial):
         is_nonzero = numpy.logical_or(is_nonzero, a.z != 0)
     if isinstance(a, Lorentz):
-        is_nonzero = numpy.logical_or(is_nonzero, a.t2 != 0)
+        # Once the spatial part is zero, t is zero exactly when tau is zero.
+        is_nonzero = numpy.logical_or(is_nonzero, a.temporal.elements[0] != 0)
+    return is_nonzero
 
-    return numpy.count_nonzero(is_nonzero, axis=axis, keepdims=keepdims)
+
+def _reduce_count_nonzero(
+    a: T, axis: int | None = None, *, keepdims: bool = False
+) -> ScalarCollection:
+    assert isinstance(a, Planar)
+    return numpy.count_nonzero(_nonzero_mask(a), axis=axis, keepdims=keepdims)
 
 
 def _array_from_columns(columns: dict[str, ArrayLike]) -> ArrayLike:

@@ -395,6 +395,30 @@ def test_count_nonzero_2d():
     assert numpy.count_nonzero(v, axis=0, keepdims=True).tolist() == [[2, 2, 1]]
 
 
+def test_count_nonzero_narrow_coordinates():
+    v = vector.array(
+        {
+            "x": numpy.array([16, 0, 0, 0], dtype=numpy.int8),
+            "y": numpy.array([0, 16, 0, 0], dtype=numpy.int8),
+            "z": [0, 0, 0, 0],
+            "t": numpy.array([0, 0, 16, 0], dtype=numpy.int8),
+        }
+    )
+    assert numpy.count_nonzero(v) == 3
+
+
+def test_count_nonzero_tiny_momenta():
+    v = vector.array(
+        {
+            "pt": numpy.array([1e-25, 0, 0], dtype=numpy.float32),
+            "phi": [0, 0, 1],
+            "pz": [0, 0, 0],
+            "mass": numpy.array([0, 1e-25, 0], dtype=numpy.float32),
+        }
+    )
+    assert numpy.count_nonzero(v) == 2
+
+
 def test_count_nonzero_3d():
     v = vector.VectorNumpy3D(
         [
