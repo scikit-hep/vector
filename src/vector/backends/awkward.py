@@ -711,6 +711,58 @@ class VectorAwkward:
         for fields in _record_fields(layout):
             _check_field_names(self, fields)
 
+    def _cross_with_record_options(
+        self, left: typing.Any, right: typing.Any
+    ) -> typing.Any:
+        from vector._compute.spatial.cross import dispatch
+
+        def has_record_option(layout: ak.contents.Content) -> bool:
+            if layout.is_option:
+                return True
+            if layout.is_list or layout.is_indexed:
+                return has_record_option(layout.content)
+            if layout.is_union:
+                return any(has_record_option(content) for content in layout.contents)
+            return False
+
+        if not any(
+            isinstance(operand, ak.Array) and has_record_option(operand.layout)
+            for operand in (left, right)
+        ):
+            return None
+
+        # Broadcast the operands as records so Awkward carries whole-record
+        # missingness around the result. The existing dispatch still handles
+        # missing coordinates inside each present record.
+        operands = [
+            ak.Array(
+                numpy.atleast_1d(numpy.asarray(operand)),
+                with_name="Momentum3D" if isinstance(operand, Momentum) else "Vector3D",
+                behavior=behavior,
+            )
+            if isinstance(operand, numpy.ndarray)
+            else operand
+            for operand in (left, right)
+        ]
+        arrays = [operand for operand in operands if isinstance(operand, ak.Array)]
+
+        def transform(layouts: typing.Any, **kwargs: typing.Any) -> typing.Any:
+            if not isinstance(layouts, tuple):
+                layouts = (layouts,)
+            if all(layout.is_record for layout in layouts):
+                records = iter(layouts)
+                return dispatch(
+                    *(
+                        ak.Array(next(records), behavior=operand.behavior)
+                        if isinstance(operand, ak.Array)
+                        else operand
+                        for operand in operands
+                    )
+                ).layout
+            return None
+
+        return ak.transform(transform, *arrays)
+
     def _wrap_result(
         self: AwkwardProtocol,
         cls: typing.Any,

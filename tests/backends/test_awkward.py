@@ -1466,3 +1466,79 @@ def test_momentum_field_synonyms(fields):
     assert ak.to_list(vec.pt) == [[5.0]]
     assert vec.E[0, 0] == pytest.approx(10.0)
     assert vec.mass[0, 0] == pytest.approx(75**0.5)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+def test_cross_preserves_missing_vector_records(reverse, nested):
+    x = {"x": 1, "y": 0, "z": 0}
+    y = {"x": 0, "y": 1, "z": 0}
+    missing_x = {"x": None, "y": 0, "z": 0}
+    missing_xyz = {"x": None, "y": None, "z": None}
+    left = [x, x, missing_x, missing_xyz]
+    right = [y, y, y, y]
+    a = vector.awk([left[:2], [], left[2:]] if nested else left)
+    a = a.mask[
+        [[False, True], [], [True, True]] if nested else [False, True, True, True]
+    ]
+    b = vector.awk(right[:3] if nested else right)
+
+    result = b.cross(a) if reverse else a.cross(b)
+    expected = [
+        None,
+        {"x": 0, "y": 0, "z": -1 if reverse else 1},
+        {"x": None, "y": None, "z": None},
+        {"x": None, "y": None, "z": None},
+    ]
+    assert ak.to_list(result) == (
+        [expected[:2], [], expected[2:]] if nested else expected
+    )
+    records = result.layout.content if nested else result.layout
+    assert records.is_option
+    assert records.content.parameter("__record__") == "Vector3D"
+
+
+@pytest.mark.parametrize("backend", ["cpu", "typetracer"])
+@pytest.mark.parametrize("other_kind", ["awkward", "record", "object", "numpy"])
+def test_cross_preserves_optional_momentum(backend, other_kind):
+    a = ak.mask(vector.awk([{"x": 1, "y": 0, "z": 0}] * 2), [False, True])
+    b = vector.awk([{"px": 0.0, "py": 1.0, "pz": 0.0}] * 2)
+    if other_kind == "record":
+        b = b[0]
+    elif other_kind == "object":
+        b = vector.obj(px=0.0, py=1.0, pz=0.0)
+    elif other_kind == "numpy":
+        b = vector.array({"px": [0.0, 0.0], "py": [1.0, 1.0], "pz": [0.0, 0.0]})
+    if backend == "typetracer":
+        a = ak.to_backend(a, backend)
+        if isinstance(b, (ak.Array, ak.Record)):
+            b = ak.to_backend(b, backend)
+
+    result = a.cross(b)
+
+    assert str(result.type.content) == "?Momentum3D[x: float64, y: float64, z: float64]"
+    if backend == "cpu":
+        assert ak.to_list(result) == [None, {"x": 0.0, "y": 0.0, "z": 1.0}]
+
+
+def test_cross_combines_missing_vector_records_from_both_operands():
+    a = ak.mask(vector.awk([{"x": 1, "y": 0, "z": 0}] * 3), [False, True, True])
+    b = ak.mask(vector.awk([{"x": 0, "y": 1, "z": 0}] * 3), [True, False, True])
+
+    assert ak.to_list(a.cross(b)) == [None, None, {"x": 0, "y": 0, "z": 1}]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+def test_cross_optional_awkward_with_scalar_numpy_vector(reverse, nested):
+    x = {"x": 1, "y": 0, "z": 0}
+    a = ak.mask(
+        vector.awk([[x, x]] if nested else [x, x]),
+        [[False, True]] if nested else [False, True],
+    )
+    b = vector.array(
+        np.array((0.0, 1.0, 0.0), dtype=[("x", "f8"), ("y", "f8"), ("z", "f8")])
+    )
+    result = b.cross(a) if reverse else a.cross(b)
+    expected = [None, {"x": 0.0, "y": 0.0, "z": -1.0 if reverse else 1.0}]
+    assert ak.to_list(result) == ([expected] if nested else expected)
