@@ -736,7 +736,7 @@ class VectorAwkward:
         # missing coordinates inside each present record.
         operands = [
             ak.Array(
-                numpy.asarray(operand),
+                numpy.atleast_1d(numpy.asarray(operand)),
                 with_name="Momentum3D" if isinstance(operand, Momentum) else "Vector3D",
                 behavior=behavior,
             )

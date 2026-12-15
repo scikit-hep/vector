@@ -1526,3 +1526,19 @@ def test_cross_combines_missing_vector_records_from_both_operands():
     b = ak.mask(vector.awk([{"x": 0, "y": 1, "z": 0}] * 3), [True, False, True])
 
     assert ak.to_list(a.cross(b)) == [None, None, {"x": 0, "y": 0, "z": 1}]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+def test_cross_optional_awkward_with_scalar_numpy_vector(reverse, nested):
+    x = {"x": 1, "y": 0, "z": 0}
+    a = ak.mask(
+        vector.awk([[x, x]] if nested else [x, x]),
+        [[False, True]] if nested else [False, True],
+    )
+    b = vector.array(
+        np.array((0.0, 1.0, 0.0), dtype=[("x", "f8"), ("y", "f8"), ("z", "f8")])
+    )
+    result = b.cross(a) if reverse else a.cross(b)
+    expected = [None, {"x": 0.0, "y": 0.0, "z": -1.0 if reverse else 1.0}]
+    assert ak.to_list(result) == ([expected] if nested else expected)
