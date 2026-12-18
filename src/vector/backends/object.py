@@ -368,68 +368,109 @@ class VectorObject(Vector):  # noqa: PLW1641
         return numpy.not_equal(self, other)  # type: ignore[call-overload]
 
     def __abs__(self) -> float:
+        if isinstance(self, Vector2D):
+            return self.rho
+        elif isinstance(self, Vector3D):
+            return self.mag
+        elif isinstance(self, Vector4D):
+            return self.tau
         return numpy.absolute(self)
 
     def __add__(self, other: VectorProtocol) -> VectorProtocol:
+        if isinstance(other, VectorObject):
+            return self.add(other)
         return numpy.add(self, other)  # type: ignore[call-overload]
 
     def __radd__(self, other: VectorProtocol) -> VectorProtocol:
+        if isinstance(other, VectorObject):
+            return other.add(self)
         return numpy.add(other, self)  # type: ignore[call-overload]
 
     def __iadd__(self, other: VectorProtocol) -> typing.Self:
-        return _replace_data(
-            self,
-            numpy.add(self, other),  # type: ignore[call-overload]
+        result: typing.Any = (
+            self.add(other)
+            if isinstance(other, VectorObject)
+            else numpy.add(self, other)  # type: ignore[call-overload]
         )
+        return _replace_data(self, result)
 
     def __sub__(self, other: VectorProtocol) -> VectorProtocol:
+        if isinstance(other, VectorObject):
+            return self.subtract(other)
         return numpy.subtract(self, other)  # type: ignore[call-overload]
 
     def __rsub__(self, other: VectorProtocol) -> VectorProtocol:
+        if isinstance(other, VectorObject):
+            return other.subtract(self)
         return numpy.subtract(other, self)  # type: ignore[call-overload]
 
     def __isub__(self, other: VectorProtocol) -> typing.Self:
-        return _replace_data(
-            self,
-            numpy.subtract(self, other),  # type: ignore[call-overload]
+        result: typing.Any = (
+            self.subtract(other)
+            if isinstance(other, VectorObject)
+            else numpy.subtract(self, other)  # type: ignore[call-overload]
         )
+        return _replace_data(self, result)
 
     def __mul__(self, other: float) -> VectorProtocol:
+        if isinstance(other, numbers.Number) and not isinstance(other, numpy.generic):
+            return self.scale(other)
         return numpy.multiply(self, other)  # type: ignore[call-overload]
 
     def __rmul__(self, other: float) -> VectorProtocol:
+        if isinstance(other, numbers.Number) and not isinstance(other, numpy.generic):
+            return self.scale(other)
         return numpy.multiply(other, self)  # type: ignore[call-overload]
 
     def __imul__(self, other: float) -> typing.Self:
-        return _replace_data(
-            self,
-            numpy.multiply(self, other),  # type: ignore[call-overload]
+        result: typing.Any = (
+            self.scale(other)
+            if isinstance(other, numbers.Number)
+            and not isinstance(other, numpy.generic)
+            else numpy.multiply(self, other)  # type: ignore[call-overload]
         )
+        return _replace_data(self, result)
 
     def __neg__(self) -> typing.Self:
-        return numpy.negative(self)
+        return self.scale(-1)
 
     def __pos__(self) -> typing.Self:
-        return numpy.positive(self)
+        return self
 
     def __truediv__(self, other: float) -> VectorProtocol:
+        if isinstance(other, numbers.Number) and not isinstance(other, numpy.generic):
+            return self.scale(1 / other)
         return numpy.true_divide(self, other)  # type: ignore[call-overload]
 
     def __rtruediv__(self, other: float) -> VectorProtocol:
         return numpy.true_divide(other, self)  # type: ignore[call-overload]
 
-    def __itruediv__(self, other: float) -> VectorProtocol:
-        return _replace_data(
-            self,
-            numpy.true_divide(self, other),  # type: ignore[call-overload]
+    def __itruediv__(self, other: float) -> typing.Self:
+        result: typing.Any = (
+            self.scale(1 / other)
+            if isinstance(other, numbers.Number)
+            and not isinstance(other, numpy.generic)
+            else numpy.true_divide(self, other)  # type: ignore[call-overload]
         )
+        return _replace_data(self, result)
 
     def __pow__(self, other: float) -> float:
+        if other == 2:
+            if isinstance(self, Vector2D):
+                return self.rho2
+            elif isinstance(self, Vector3D):
+                return self.mag2
+            elif isinstance(self, Vector4D):
+                return self.tau2
+        elif isinstance(other, numbers.Number) and not isinstance(other, numpy.generic):
+            return abs(self) ** other
         return (
             numpy.square(self) if other == 2 else numpy.power(self, other)  # type: ignore[call-overload]
         )
 
     def __matmul__(self, other: VectorProtocol) -> float:
+        if isinstance(other, VectorObject):
+            return self.dot(other)
         return numpy.matmul(self, other)  # type: ignore[call-overload]
 
     def __array_ufunc__(
