@@ -217,3 +217,50 @@ def test_matmul():
         v1 @ 5
     with pytest.raises(TypeError):
         a1 @ 5
+
+
+def test_object_operators_bypass_numpy_ufuncs(monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("NumPy ufunc should not be called for VectorObject ops")
+
+    for name in (
+        "absolute",
+        "add",
+        "subtract",
+        "multiply",
+        "true_divide",
+        "negative",
+        "positive",
+        "square",
+        "power",
+        "matmul",
+    ):
+        monkeypatch.setattr(numpy, name, fail)
+
+    assert abs(v1) == pytest.approx(numpy.sqrt(1**2 + 5**2))
+    assert v1 + v2 == vector.obj(x=11, y=25)
+    assert v1 - v2 == vector.obj(x=-9, y=-15)
+    assert v1 * 10 == vector.obj(x=10, y=50)
+    assert 10 * v1 == vector.obj(x=10, y=50)
+    assert v1 / 10 == vector.obj(x=0.1, y=0.5)
+    assert -v1 == vector.obj(x=-1, y=-5)
+    assert +v1 == v1
+    assert v1**2 == pytest.approx(26)
+    assert v1**3 == pytest.approx(26**1.5)
+    assert v1 @ v2 == pytest.approx(1 * 10 + 5 * 20)
+
+    v_mut = vector.obj(x=1, y=5)
+    v_mut += v2
+    assert v_mut == vector.obj(x=11, y=25)
+    v_mut -= v2
+    assert v_mut == vector.obj(x=1, y=5)
+    v_mut *= 10
+    assert v_mut == vector.obj(x=10, y=50)
+    v_mut /= 10
+    assert v_mut == vector.obj(x=1, y=5)
+
+    monkeypatch.undo()
+    assert numpy.allclose(
+        v1 + a2,
+        vector.array({"x": [11, 101, 1001, 10001], "y": [25, 205, 2005, 20005]}),
+    )
