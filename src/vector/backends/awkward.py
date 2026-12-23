@@ -42,6 +42,7 @@ import typing
 
 import awkward as ak
 import numpy
+from awkward._layout import HighLevelContext
 
 import vector
 from vector._methods import (
@@ -790,7 +791,7 @@ class VectorAwkward:
                 cls = _projection_class(cls, 2)
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(cls),
@@ -826,7 +827,7 @@ class VectorAwkward:
                         arrays.append(self[name])
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(_projection_class(cls, 2)),
@@ -879,7 +880,7 @@ class VectorAwkward:
                 cls = _projection_class(cls, 3)
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(cls),
@@ -927,7 +928,7 @@ class VectorAwkward:
                         arrays.append(self[name])
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(_projection_class(cls, 3)),
@@ -983,7 +984,7 @@ class VectorAwkward:
                         arrays.append(self[name])
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(_projection_class(cls, 4)),
@@ -1062,6 +1063,83 @@ def _gather_shared_indexes(arrays: list[ak.Array]) -> list[ak.Array]:
             )
             arrays[i] = gathered
     return arrays
+
+
+def _shared_lists(arrays: typing.Sequence[typing.Any]) -> typing.Any:
+    """
+    Returns the one-dimensional NumpyArray leaves of ``arrays`` and a function
+    that puts a leaf back in their lists, if all arrays have the same lists:
+    ListOffsetArrays with the same offsets, starting at zero and ending at the
+    length of their contents, and no parameters. These need no broadcasting.
+    Otherwise (or for typetracers and named axes) returns None.
+    """
+    if not all(isinstance(x, ak.Array) and not x.named_axis for x in arrays):
+        return None
+    layouts = [x.layout for x in arrays]
+    nplike = layouts[0].backend.nplike
+    if not nplike.known_data:
+        return None
+
+    offsets = []
+    while isinstance(layouts[0], ak.contents.ListOffsetArray):
+        first = layouts[0].offsets
+        if first[0] != 0 or not all(
+            isinstance(x, ak.contents.ListOffsetArray)
+            and not x.parameters
+            and x.content.length == first[-1]
+            and (x.offsets is first or nplike.array_equal(x.offsets.data, first.data))
+            for x in layouts
+        ):
+            return None
+        offsets.append(first)
+        layouts = [x.content for x in layouts]
+
+    if not all(
+        isinstance(x, ak.contents.NumpyArray)
+        and x.data.ndim == 1
+        and x.length == layouts[0].length
+        for x in layouts
+    ):
+        return None
+
+    def rebuild(layout: ak.contents.Content) -> ak.contents.Content:
+        for x in reversed(offsets):
+            layout = ak.contents.ListOffsetArray(x, layout)
+        return layout
+
+    return layouts, rebuild
+
+
+def _wrap_like(
+    arrays: typing.Sequence[typing.Any], layout: typing.Any, **kwargs: typing.Any
+) -> typing.Any:
+    """Wraps ``layout`` with the behavior and attrs that awkward would give
+    a result of ``arrays``."""
+    ctx = HighLevelContext(**kwargs)
+    for x in arrays:
+        ctx.update(x)
+    return ctx.finalize().wrap(layout, highlevel=True)
+
+
+def _zip(
+    fields: dict[str, typing.Any],
+    depth_limit: int,
+    with_name: str,
+    behavior: typing.Any,
+) -> typing.Any:
+    """``ak.zip`` of arrays from one compute function, which usually have the
+    same lists."""
+    arrays = list(fields.values())
+    shared = _shared_lists(arrays)
+    if shared is None:
+        return ak.zip(
+            fields, depth_limit=depth_limit, with_name=with_name, behavior=behavior
+        )
+    leaves, rebuild = shared
+    record = ak.contents.RecordArray(
+        leaves, list(fields), parameters={"__record__": with_name}
+    )
+    return _wrap_like(arrays, rebuild(record), behavior=behavior)
 
 
 _placeholder = object()
@@ -1149,6 +1227,17 @@ class awkward_transform:
                         return out_arrays[0]
                     # return the awkward array(s)
                     return out_arrays
+
+            # arrays with the same lists need no broadcasting: apply to their leaves
+            shared = _shared_lists(awkward_arrays)
+            if shared is not None:
+                leaves, rebuild = shared
+                out = transformer(
+                    tuple(leaves), options={"broadcast_parameters_rule": "intersect"}
+                )
+                if isinstance(out, tuple):
+                    return tuple(_wrap_like(awkward_arrays, rebuild(x)) for x in out)
+                return _wrap_like(awkward_arrays, rebuild(out))
 
             # apply to all arrays
             return ak.transform(transformer, *awkward_arrays)
