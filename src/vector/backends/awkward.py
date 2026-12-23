@@ -97,7 +97,10 @@ behavior: typing.Any = {}
 
 def _touch(array: Array) -> Array:
     # make sure that touching is only done on Awkward arrays
-    if isinstance(array, (ak.Array, ak.Record)) and ak.backend(array) == "typetracer":
+    if (
+        isinstance(array, (ak.Array, ak.Record))
+        and array.layout.backend.name == "typetracer"
+    ):
         return ak.typetracer.touch_data(array)
     return array
 
@@ -140,7 +143,7 @@ class AzimuthalAwkward(CoordinatesAwkward, Azimuthal):
             >>> az.elements
             (<Array [[1, 2], None] type='2 * option[var * int64]'>, <Array [None, [1]] type='2 * option[var * int64]'>)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "x" in fields and "y" in fields:
             return AzimuthalAwkwardXY(_touch(array["x"]), _touch(array["y"]))
         elif "rho" in fields and "phi" in fields:
@@ -168,7 +171,7 @@ class AzimuthalAwkward(CoordinatesAwkward, Azimuthal):
             >>> az.elements
             (<Array [[1, 2], None] type='2 * option[var * int64]'>, <Array [None, [1]] type='2 * option[var * int64]'>)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "x" in fields and "y" in fields:
             return AzimuthalAwkwardXY(_touch(array["x"]), _touch(array["y"]))
         elif "x" in fields and "py" in fields:
@@ -220,7 +223,7 @@ class LongitudinalAwkward(CoordinatesAwkward, Longitudinal):
             >>> l.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "z" in fields:
             return LongitudinalAwkwardZ(_touch(array["z"]))
         elif "theta" in fields:
@@ -251,7 +254,7 @@ class LongitudinalAwkward(CoordinatesAwkward, Longitudinal):
             >>> l.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "z" in fields:
             return LongitudinalAwkwardZ(_touch(array["z"]))
         elif "pz" in fields:
@@ -298,7 +301,7 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
             >>> t.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "t" in fields:
             return TemporalAwkwardT(_touch(array["t"]))
         elif "tau" in fields:
@@ -326,7 +329,7 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
             >>> t.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "t" in fields:
             return TemporalAwkwardT(_touch(array["t"]))
         elif "E" in fields:
@@ -772,7 +775,7 @@ class VectorAwkward:
                 names.extend(["rho", "phi"])
                 arrays.extend([result[0], result[1]])
 
-            fields = ak.fields(self)
+            fields = self.fields
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_azimuthal:
@@ -817,7 +820,7 @@ class VectorAwkward:
                 arrays.extend([result[0], result[1]])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -863,7 +866,7 @@ class VectorAwkward:
                 names.append("eta")
                 arrays.append(result[2])
 
-            fields = ak.fields(self)
+            fields = self.fields
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_spatial:
@@ -918,7 +921,7 @@ class VectorAwkward:
                 arrays.append(result[2])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -974,7 +977,7 @@ class VectorAwkward:
                 arrays.append(result[3])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
