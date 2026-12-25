@@ -776,7 +776,7 @@ class VectorAwkward:
                 names.extend(["rho", "phi"])
                 arrays.extend([result[0], result[1]])
 
-            fields = ak.fields(self)
+            fields = self.fields  # type: ignore[attr-defined]
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_azimuthal:
@@ -821,7 +821,7 @@ class VectorAwkward:
                 arrays.extend([result[0], result[1]])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:  # type: ignore[attr-defined]
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -867,7 +867,7 @@ class VectorAwkward:
                 names.append("eta")
                 arrays.append(result[2])
 
-            fields = ak.fields(self)
+            fields = self.fields  # type: ignore[attr-defined]
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_spatial:
@@ -922,7 +922,7 @@ class VectorAwkward:
                 arrays.append(result[2])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:  # type: ignore[attr-defined]
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -978,7 +978,7 @@ class VectorAwkward:
                 arrays.append(result[3])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:  # type: ignore[attr-defined]
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
