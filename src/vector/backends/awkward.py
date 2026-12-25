@@ -776,7 +776,7 @@ class VectorAwkward:
                 names.extend(["rho", "phi"])
                 arrays.extend([result[0], result[1]])
 
-            fields = self.fields
+            fields = ak.fields(self)
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_azimuthal:
@@ -821,7 +821,7 @@ class VectorAwkward:
                 arrays.extend([result[0], result[1]])
 
             if num_vecargs == 1:
-                for name in self.fields:
+                for name in ak.fields(self):
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -867,7 +867,7 @@ class VectorAwkward:
                 names.append("eta")
                 arrays.append(result[2])
 
-            fields = self.fields
+            fields = ak.fields(self)
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_spatial:
@@ -922,7 +922,7 @@ class VectorAwkward:
                 arrays.append(result[2])
 
             if num_vecargs == 1:
-                for name in self.fields:
+                for name in ak.fields(self):
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -978,7 +978,7 @@ class VectorAwkward:
                 arrays.append(result[3])
 
             if num_vecargs == 1:
-                for name in self.fields:
+                for name in ak.fields(self):
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
@@ -1159,7 +1159,7 @@ class awkward_transform:
     def __init__(self, func: typing.Callable) -> None:  # type: ignore[type-arg]
         self.func = func
 
-    def __call__(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Callable:  # type: ignore[type-arg]
+    def __call__(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Any:
         # '__awkward_transform_allowed__' is a flag that can be set to False to disable this wrapping, e.g. for no-ops
         if not getattr(self.func, "__awkward_transform_allowed__", True):
             return self.func(*args, **kwargs)
