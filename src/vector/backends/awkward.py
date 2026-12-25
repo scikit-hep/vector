@@ -32,7 +32,7 @@ manages this non-strictness well.
 
 from __future__ import annotations
 
-__lazy_modules__ = {"operator", "types"}
+__lazy_modules__ = {"awkward._layout", "operator", "types"}
 
 import functools
 import numbers
