@@ -32,7 +32,7 @@ manages this non-strictness well.
 
 from __future__ import annotations
 
-__lazy_modules__ = {"operator", "types"}
+__lazy_modules__ = {"awkward._layout", "operator", "types"}
 
 import functools
 import numbers
@@ -42,6 +42,7 @@ import typing
 
 import awkward as ak
 import numpy
+from awkward._layout import HighLevelContext
 
 import vector
 from vector._methods import (
@@ -97,7 +98,10 @@ behavior: typing.Any = {}
 
 def _touch(array: Array) -> Array:
     # make sure that touching is only done on Awkward arrays
-    if isinstance(array, (ak.Array, ak.Record)) and ak.backend(array) == "typetracer":
+    if (
+        isinstance(array, (ak.Array, ak.Record))
+        and array.layout.backend.name == "typetracer"
+    ):
         return ak.typetracer.touch_data(array)
     return array
 
@@ -140,7 +144,7 @@ class AzimuthalAwkward(CoordinatesAwkward, Azimuthal):
             >>> az.elements
             (<Array [[1, 2], None] type='2 * option[var * int64]'>, <Array [None, [1]] type='2 * option[var * int64]'>)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "x" in fields and "y" in fields:
             return AzimuthalAwkwardXY(_touch(array["x"]), _touch(array["y"]))
         elif "rho" in fields and "phi" in fields:
@@ -168,7 +172,7 @@ class AzimuthalAwkward(CoordinatesAwkward, Azimuthal):
             >>> az.elements
             (<Array [[1, 2], None] type='2 * option[var * int64]'>, <Array [None, [1]] type='2 * option[var * int64]'>)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "x" in fields and "y" in fields:
             return AzimuthalAwkwardXY(_touch(array["x"]), _touch(array["y"]))
         elif "x" in fields and "py" in fields:
@@ -220,7 +224,7 @@ class LongitudinalAwkward(CoordinatesAwkward, Longitudinal):
             >>> l.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "z" in fields:
             return LongitudinalAwkwardZ(_touch(array["z"]))
         elif "theta" in fields:
@@ -251,7 +255,7 @@ class LongitudinalAwkward(CoordinatesAwkward, Longitudinal):
             >>> l.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "z" in fields:
             return LongitudinalAwkwardZ(_touch(array["z"]))
         elif "pz" in fields:
@@ -298,7 +302,7 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
             >>> t.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "t" in fields:
             return TemporalAwkwardT(_touch(array["t"]))
         elif "tau" in fields:
@@ -326,7 +330,7 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
             >>> t.elements
             (<Array [[1, 0]] type='1 * var * int64'>,)
         """
-        fields = ak.fields(array)
+        fields = array.fields
         if "t" in fields:
             return TemporalAwkwardT(_touch(array["t"]))
         elif "E" in fields:
@@ -772,7 +776,7 @@ class VectorAwkward:
                 names.extend(["rho", "phi"])
                 arrays.extend([result[0], result[1]])
 
-            fields = ak.fields(self)
+            fields = self.fields  # type: ignore[attr-defined]
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_azimuthal:
@@ -787,7 +791,7 @@ class VectorAwkward:
                 cls = _projection_class(cls, 2)
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(cls),
@@ -817,13 +821,13 @@ class VectorAwkward:
                 arrays.extend([result[0], result[1]])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:  # type: ignore[attr-defined]
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(_projection_class(cls, 2)),
@@ -863,7 +867,7 @@ class VectorAwkward:
                 names.append("eta")
                 arrays.append(result[2])
 
-            fields = ak.fields(self)
+            fields = self.fields  # type: ignore[attr-defined]
             if num_vecargs == 1:
                 for name in fields:
                     if name not in _coordinate_fields_spatial:
@@ -876,7 +880,7 @@ class VectorAwkward:
                 cls = _projection_class(cls, 3)
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(cls),
@@ -918,13 +922,13 @@ class VectorAwkward:
                 arrays.append(result[2])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:  # type: ignore[attr-defined]
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(_projection_class(cls, 3)),
@@ -974,13 +978,13 @@ class VectorAwkward:
                 arrays.append(result[3])
 
             if num_vecargs == 1:
-                for name in ak.fields(self):
+                for name in self.fields:  # type: ignore[attr-defined]
                     if name not in _coordinate_fields_all:
                         names.append(name)
                         arrays.append(self[name])
 
             return maybe_record(
-                ak.zip(
+                _zip(
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(_projection_class(cls, 4)),
@@ -1061,6 +1065,83 @@ def _gather_shared_indexes(arrays: list[ak.Array]) -> list[ak.Array]:
     return arrays
 
 
+def _shared_lists(arrays: typing.Sequence[typing.Any]) -> typing.Any:
+    """
+    Returns the one-dimensional NumpyArray leaves of ``arrays`` and a function
+    that puts a leaf back in their lists, if all arrays have the same lists:
+    ListOffsetArrays with the same offsets, starting at zero and ending at the
+    length of their contents, and no parameters. These need no broadcasting.
+    Otherwise (or for typetracers and named axes) returns None.
+    """
+    if not all(isinstance(x, ak.Array) and not x.named_axis for x in arrays):
+        return None
+    layouts = [x.layout for x in arrays]
+    nplike = layouts[0].backend.nplike
+    if not nplike.known_data:
+        return None
+
+    offsets = []
+    while isinstance(layouts[0], ak.contents.ListOffsetArray):
+        first = layouts[0].offsets
+        if first[0] != 0 or not all(
+            isinstance(x, ak.contents.ListOffsetArray)
+            and not x.parameters
+            and x.content.length == first[-1]
+            and (x.offsets is first or nplike.array_equal(x.offsets.data, first.data))
+            for x in layouts
+        ):
+            return None
+        offsets.append(first)
+        layouts = [x.content for x in layouts]
+
+    if not all(
+        isinstance(x, ak.contents.NumpyArray)
+        and x.data.ndim == 1
+        and x.length == layouts[0].length
+        for x in layouts
+    ):
+        return None
+
+    def rebuild(layout: ak.contents.Content) -> ak.contents.Content:
+        for x in reversed(offsets):
+            layout = ak.contents.ListOffsetArray(x, layout)
+        return layout
+
+    return layouts, rebuild
+
+
+def _wrap_like(
+    arrays: typing.Sequence[typing.Any], layout: typing.Any, **kwargs: typing.Any
+) -> typing.Any:
+    """Wraps ``layout`` with the behavior and attrs that awkward would give
+    a result of ``arrays``."""
+    ctx = HighLevelContext(**kwargs)
+    for x in arrays:
+        ctx.update(x)
+    return ctx.finalize().wrap(layout, highlevel=True)
+
+
+def _zip(
+    fields: dict[str, typing.Any],
+    depth_limit: int,
+    with_name: str,
+    behavior: typing.Any,
+) -> typing.Any:
+    """``ak.zip`` of arrays from one compute function, which usually have the
+    same lists."""
+    arrays = list(fields.values())
+    shared = _shared_lists(arrays)
+    if shared is None:
+        return ak.zip(
+            fields, depth_limit=depth_limit, with_name=with_name, behavior=behavior
+        )
+    leaves, rebuild = shared
+    record = ak.contents.RecordArray(
+        leaves, list(fields), parameters={"__record__": with_name}
+    )
+    return _wrap_like(arrays, rebuild(record), behavior=behavior)
+
+
 _placeholder = object()
 
 
@@ -1078,7 +1159,7 @@ class awkward_transform:
     def __init__(self, func: typing.Callable) -> None:  # type: ignore[type-arg]
         self.func = func
 
-    def __call__(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Callable:  # type: ignore[type-arg]
+    def __call__(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Any:
         # '__awkward_transform_allowed__' is a flag that can be set to False to disable this wrapping, e.g. for no-ops
         if not getattr(self.func, "__awkward_transform_allowed__", True):
             return self.func(*args, **kwargs)
@@ -1146,6 +1227,17 @@ class awkward_transform:
                         return out_arrays[0]
                     # return the awkward array(s)
                     return out_arrays
+
+            # arrays with the same lists need no broadcasting: apply to their leaves
+            shared = _shared_lists(awkward_arrays)
+            if shared is not None:
+                leaves, rebuild = shared
+                out = transformer(
+                    tuple(leaves), options={"broadcast_parameters_rule": "intersect"}
+                )
+                if isinstance(out, tuple):
+                    return tuple(_wrap_like(awkward_arrays, rebuild(x)) for x in out)
+                return _wrap_like(awkward_arrays, rebuild(out))
 
             # apply to all arrays
             return ak.transform(transformer, *awkward_arrays)
