@@ -286,7 +286,7 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
         """
         Create a :class:`vector.backends.awkward.TemporalT` or a
         :class:`vector.backends.awkward.TemporalTau`, depending on
-        the fields in ``array``.
+        the fields (or scalar record parameters) in ``array``.
 
         Examples:
             >>> import vector
@@ -303,10 +303,16 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
             return TemporalAwkwardT(_touch(array["t"]))
         elif "tau" in fields:
             return TemporalAwkwardTau(_touch(array["tau"]))
+        elif (param := _temporal_parameter(array, momentum=False)) is not None:
+            _, generic, val = param
+            if generic == "t":
+                return TemporalAwkwardT(val)
+            return TemporalAwkwardTau(val)
         else:
             raise ValueError(
-                "array does not have temporal coordinates (t or tau): "
-                f"{', '.join(fields)}"
+                "array does not have temporal coordinates (t or tau fields or scalar "
+                f"record parameters): {', '.join(fields)} "
+                "(note: Awkward drops differing parameters when combining arrays)"
             )
 
     @classmethod
@@ -314,7 +320,8 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
         """
         Create a :class:`vector.backends.awkward.TemporalT` or a
         :class:`vector.backends.awkward.TemporalTau`, depending on
-        the fields in ``array``, allowing momentum synonyms.
+        the fields (or scalar record parameters) in ``array``, allowing
+        momentum synonyms.
 
         Examples:
             >>> import vector
@@ -343,10 +350,16 @@ class TemporalAwkward(CoordinatesAwkward, Temporal):
             return TemporalAwkwardTau(_touch(array["m"]))
         elif "mass" in fields:
             return TemporalAwkwardTau(_touch(array["mass"]))
+        elif (param := _temporal_parameter(array, momentum=True)) is not None:
+            _, generic, val = param
+            if generic == "t":
+                return TemporalAwkwardT(val)
+            return TemporalAwkwardTau(val)
         else:
             raise ValueError(
-                "array does not have temporal coordinates (t/E/e/energy or tau/M/m/mass): "
-                f"{', '.join(fields)}"
+                "array does not have temporal coordinates (t/E/e/energy or "
+                f"tau/M/m/mass fields or scalar record parameters): {', '.join(fields)} "
+                "(note: Awkward drops differing parameters when combining arrays)"
             )
 
 
@@ -639,9 +652,82 @@ _coordinate_fields_spatial = _azimuthal_fields | _longitudinal_fields
 _coordinate_fields_all = _azimuthal_fields | _longitudinal_fields | _temporal_fields
 
 
-def _record_fields(layout: typing.Any) -> list[tuple[str, ...]]:
+_TEMPORAL_FIELDS = (("t", "t"), ("tau", "tau"))
+_TEMPORAL_MOMENTUM_FIELDS = (
+    ("t", "t"),
+    ("E", "t"),
+    ("e", "t"),
+    ("energy", "t"),
+    ("tau", "tau"),
+    ("M", "tau"),
+    ("m", "tau"),
+    ("mass", "tau"),
+)
+
+
+def _coerce_temporal_scalar(key: str, value: typing.Any) -> float:
+    """Validate a fixed temporal parameter as a real scalar and coerce to float."""
+    if isinstance(value, (bool, numpy.bool_)) or not isinstance(value, numbers.Real):
+        raise TypeError(
+            f"temporal parameter {key!r} must be a real scalar number, "
+            f"got {type(value).__name__}: {value!r}"
+        )
+    return float(value)
+
+
+def _temporal_parameters_in_mapping(
+    parameters: typing.Mapping[str, typing.Any] | None, *, allow_momentum: bool = True
+) -> list[tuple[str, str, float]]:
+    """Return validated ``(key, generic, value)`` entries from a parameter mapping."""
+    if not parameters:
+        return []
+    table = _TEMPORAL_MOMENTUM_FIELDS if allow_momentum else _TEMPORAL_FIELDS
+    found: list[tuple[str, str, float]] = []
+    for key, generic in table:
+        value = parameters.get(key)
+        if value is not None:
+            found.append((key, generic, _coerce_temporal_scalar(key, value)))
+    return found
+
+
+def _temporal_parameter_from_mapping(
+    parameters: typing.Mapping[str, typing.Any] | None, momentum: bool
+) -> tuple[str, str, float] | None:
+    """Return the first matching ``(key, generic, value)`` parameter from a mapping."""
+    entries = _temporal_parameters_in_mapping(parameters, allow_momentum=momentum)
+    return entries[0] if entries else None
+
+
+def _temporal_parameter(
+    array: ak.Array | ak.Record, momentum: bool
+) -> tuple[str, str, float] | None:
+    """Read a scalar temporal parameter from an Awkward Array or Record."""
+    table = _TEMPORAL_MOMENTUM_FIELDS if momentum else _TEMPORAL_FIELDS
+    is_record = isinstance(array, ak.Record)
+    for key, generic in table:
+        value = (
+            array.layout.parameter(key)
+            if is_record
+            else array.layout.purelist_parameter(key)
+        )
+        if value is not None:
+            return (key, generic, _coerce_temporal_scalar(key, value))
+    return None
+
+
+def _preserved_temporal_parameter(
+    array: typing.Any, fields: list[str], num_vecargs: typing.Any
+) -> tuple[str, float] | None:
+    """Return ``(key, value)`` when a 4D unary op keeps a fixed temporal parameter."""
+    if num_vecargs != 1 or any(f in _temporal_fields for f in fields):
+        return None
+    param = _temporal_parameter(array, isinstance(array, Momentum))
+    return None if param is None else (param[0], param[2])
+
+
+def _record_nodes(layout: typing.Any) -> list[typing.Any]:
     """
-    Field names of each kind of record in ``layout``. A union has more than one,
+    Record layout nodes of each branch in ``layout``. A union has more than one,
     and its own ``fields`` are only the names that all of them have in common.
 
     This is the descent of ``purelist_parameter("__record__")``, by which Awkward
@@ -650,8 +736,16 @@ def _record_fields(layout: typing.Any) -> list[tuple[str, ...]]:
     while layout.is_list or layout.is_option or layout.is_indexed:
         layout = layout.content
     if layout.is_union:
-        return [x for content in layout.contents for x in _record_fields(content)]
-    return [tuple(layout.fields)]
+        return [x for content in layout.contents for x in _record_nodes(content)]
+    return [layout]
+
+
+def _record_fields(layout: typing.Any) -> list[tuple[str, ...]]:
+    """
+    Field names of each kind of record in ``layout``. A union has more than one,
+    and its own ``fields`` are only the names that all of them have in common.
+    """
+    return [tuple(node.fields) for node in _record_nodes(layout)]
 
 
 def _yes_record(
@@ -708,8 +802,13 @@ class VectorAwkward:
         behavior to, whichever way the record name got there.
         """
         layout = self.layout.array if isinstance(self, ak.Record) else self.layout
-        for fields in _record_fields(layout):
-            _check_field_names(self, fields)
+        for node in _record_nodes(layout):
+            param_entries = _temporal_parameters_in_mapping(
+                getattr(node, "parameters", None), allow_momentum=True
+            )
+            _check_field_names(
+                self, tuple(node.fields) + tuple(key for key, _, _ in param_entries)
+            )
 
     def _wrap_result(
         self: AwkwardProtocol,
@@ -779,7 +878,8 @@ class VectorAwkward:
                         names.append(name)
                         arrays.append(self[name])
 
-            if any(f in _temporal_fields for f in fields):
+            temporal_param = _preserved_temporal_parameter(self, fields, num_vecargs)
+            if temporal_param is not None or any(f in _temporal_fields for f in fields):
                 cls = _projection_class(cls, 4)
             elif any(f in _longitudinal_fields for f in fields):
                 cls = _projection_class(cls, 3)
@@ -791,6 +891,11 @@ class VectorAwkward:
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(cls),
+                    parameters=(
+                        None
+                        if temporal_param is None
+                        else {temporal_param[0]: temporal_param[1]}
+                    ),
                     behavior=None if vector._awkward_registered else first.behavior,
                 )
             )
@@ -870,7 +975,8 @@ class VectorAwkward:
                         names.append(name)
                         arrays.append(self[name])
 
-            if any(f in _temporal_fields for f in fields):
+            temporal_param = _preserved_temporal_parameter(self, fields, num_vecargs)
+            if temporal_param is not None or any(f in _temporal_fields for f in fields):
                 cls = _projection_class(cls, 4)
             else:
                 cls = _projection_class(cls, 3)
@@ -880,6 +986,11 @@ class VectorAwkward:
                     dict(zip(names, arrays, strict=True)),
                     depth_limit=first.layout.purelist_depth,
                     with_name=_class_to_name(cls),
+                    parameters=(
+                        None
+                        if temporal_param is None
+                        else {temporal_param[0]: temporal_param[1]}
+                    ),
                     behavior=None if vector._awkward_registered else first.behavior,
                 )
             )
@@ -1136,9 +1247,20 @@ class awkward_transform:
                         tuple(map(operator.attrgetter("parameters"), layouts)),
                         len(out_numpys),
                     )
+                    nplike = layouts[0].backend.nplike
+                    shape = layouts[0].shape
+
+                    def _to_layout_data(data: typing.Any) -> typing.Any:
+                        arr = nplike.asarray(data)
+                        if arr.ndim == 0:
+                            return nplike.broadcast_to(arr, shape)
+                        return data
+
                     # wrap the numpy arrays in awkward arrays
                     out_arrays = tuple(
-                        ak.contents.NumpyArray(data=data, parameters=parameters)
+                        ak.contents.NumpyArray(
+                            data=_to_layout_data(data), parameters=parameters
+                        )
                         for data, parameters in zip(out_numpys, out_params, strict=True)
                     )
                     # if the function returns a single array, return it directly
@@ -1476,17 +1598,6 @@ _LONGITUDINAL_MOMENTUM_FIELDS = (
     ("theta", "theta"),
     ("eta", "eta"),
 )
-_TEMPORAL_FIELDS = (("t", "t"), ("tau", "tau"))
-_TEMPORAL_MOMENTUM_FIELDS = (
-    ("t", "t"),
-    ("E", "t"),
-    ("e", "t"),
-    ("energy", "t"),
-    ("tau", "tau"),
-    ("M", "tau"),
-    ("m", "tau"),
-    ("mass", "tau"),
-)
 
 
 @functools.lru_cache(maxsize=256)
@@ -1514,16 +1625,26 @@ def _stored_coordinates(fields: tuple[str, ...], momentum: bool) -> dict[str, st
 
 
 def _stored_or_computed(coordinate: str, computed: property) -> property:
-    """``computed``, or the field when ``coordinate`` is stored in one."""
+    """``computed``, or the field/parameter when ``coordinate`` is stored in one."""
     compute = computed.fget
 
     def fget(self: typing.Any) -> typing.Any:
-        field = _stored_coordinates(tuple(self.fields), isinstance(self, Momentum)).get(
-            coordinate
-        )
-        if field is None:
-            return compute(self)  # type: ignore[misc]
-        return _touch(self[field])
+        momentum = isinstance(self, Momentum)
+        fields = tuple(self.fields)
+        field = _stored_coordinates(fields, momentum).get(coordinate)
+        if field is not None:
+            return _touch(self[field])
+        if coordinate in ("t", "tau"):
+            param = _temporal_parameter(self, momentum)
+            if param is not None and param[1] == coordinate:
+                val = param[2]
+                if isinstance(self, ak.Record):
+                    return val
+                ref = next(
+                    (f for f in fields if f in _coordinate_fields_all), fields[0]
+                )
+                return ak.full_like(self[ref], val, dtype=numpy.float64)
+        return compute(self)  # type: ignore[misc]
 
     return property(fget, doc=computed.__doc__)
 
@@ -2116,14 +2237,23 @@ def _ttype_of(recordarraytype: typing.Any, is_momentum: bool) -> typing.Any:
         coord1 = _arraytype_of(recordarraytype.contenttypes[tau_index], "tau").dtype
         cls = TemporalObjectTau
 
+    elif (
+        temporal_param := _temporal_parameter_from_mapping(
+            getattr(recordarraytype, "parameters", None), is_momentum
+        )
+    ) is not None:
+        _, generic, _ = temporal_param
+        coord1 = numba.types.float64
+        cls = TemporalObjectT if generic == "t" else TemporalObjectTau
+
     elif is_momentum:
         raise numba.TypingError(
-            f"{recordarraytype} is missing temporal fields: E/e/energy (t) or M/m/mass (tau)"
+            f"{recordarraytype} is missing temporal fields or scalar record parameters: E/e/energy (t) or M/m/mass (tau)"
         )
 
     else:
         raise numba.TypingError(
-            f"{recordarraytype} is missing temporal fields: t or tau"
+            f"{recordarraytype} is missing temporal fields or scalar record parameters: t or tau"
         )
 
     return numba.typeof(cls(coord1.cast_python_value(0)))
@@ -2206,11 +2336,16 @@ def _numba_lower(
         _awkward_numba_xpy,
         _awkward_numba_xy,
         _awkward_numba_z,
+        make_TemporalObjectT_constant,
+        make_TemporalObjectTau_constant,
     )
 
     vectorcls = sig.return_type.instance_class
 
-    fields = sig.args[0].arrayviewtype.type.fields
+    recordarraytype = sig.args[0].arrayviewtype.type
+    fields = recordarraytype.fields
+    record_params = getattr(recordarraytype, "parameters", None)
+    is_momentum = issubclass(vectorcls, Momentum)
 
     if issubclass(vectorcls, (VectorObject2D, VectorObject3D, VectorObject4D)):
         if issubclass(sig.return_type.azimuthaltype.instance_class, AzimuthalXY):
@@ -2259,6 +2394,10 @@ def _numba_lower(
                 temporal = _awkward_numba_e
             elif "energy" in fields:
                 temporal = _awkward_numba_energy
+            elif (
+                t_param := _temporal_parameter_from_mapping(record_params, is_momentum)
+            ) is not None and t_param[1] == "t":
+                temporal = make_TemporalObjectT_constant(t_param[2])
             else:
                 raise AssertionError
         elif issubclass(sig.return_type.temporaltype.instance_class, TemporalTau):
@@ -2270,6 +2409,12 @@ def _numba_lower(
                 temporal = _awkward_numba_m
             elif "mass" in fields:
                 temporal = _awkward_numba_mass
+            elif (
+                tau_param := _temporal_parameter_from_mapping(
+                    record_params, is_momentum
+                )
+            ) is not None and tau_param[1] == "tau":
+                temporal = make_TemporalObjectTau_constant(tau_param[2])
             else:
                 raise AssertionError
 

@@ -450,3 +450,28 @@ def test_dir_excludes_missing_backend_names(monkeypatch):
     names = set(dir(vector))
     assert names >= vector._AWKWARD_NAMES
     assert names >= vector._SYMPY_NAMES
+
+
+def test_fixed_mass_awkward_behaviors():
+    """Issue #731 and #498: fixed temporal coordinates stored via record parameters."""
+    ak = pytest.importorskip("awkward")
+
+    mu = vector.zip(
+        {"pt": [[10.0, 20.0], []], "eta": [[0.5, -0.5], []], "phi": [[0.1, 0.2], []]},
+        mass=0.105,
+    )
+    pi = vector.zip(
+        {"pt": [[15.0, 25.0], []], "eta": [[0.0, 0.1], []], "phi": [[-0.1, 0.3], []]},
+        mass=0.13957,
+    )
+    k = vector.Array(
+        [[{"pt": 5.0, "eta": 0.2, "phi": 0.4}]],
+        mass=0.49367,
+    )
+
+    assert mu.fields == ["rho", "phi", "eta"]
+    assert mu.mass.tolist() == [[0.105, 0.105], []]
+    assert pi.mass.tolist() == [[0.13957, 0.13957], []]
+    assert k.mass.tolist() == [[0.49367]]
+    assert isinstance(mu[0, 0].mass, float)
+    assert ak.all(ak.isclose((mu + pi).E, mu.E + pi.E))

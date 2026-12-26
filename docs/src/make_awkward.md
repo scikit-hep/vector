@@ -44,6 +44,29 @@ The `vector.Array` function (`vector.awk` is a synonym) is an alternative to the
 
 The `vector.zip` function is an alternative to the [ak.zip](https://awkward-array.org/doc/main/reference/generated/ak.zip.html) function, which installs Vector's behavior in the new array (not globally in `ak.behavior`).
 
+## Fixed temporal coordinates via record parameters
+
+When every vector in an Awkward Array shares the same temporal coordinate (such as muons stored only with `pt`, `eta`, and `phi` branches and a known fixed rest mass), pass a scalar temporal keyword argument (`t`, `E`, `e`, `energy`, `tau`, `M`, `m`, or `mass`) to `vector.zip` or `vector.Array`, or set it directly on the record node with `ak.zip(..., with_name="Momentum4D", parameters={"mass": ...})`:
+
+```python
+>>> muons = vector.zip(
+...     {
+...         "pt": [[10.0, 20.0], []],
+...         "eta": [[0.5, -0.5], []],
+...         "phi": [[0.1, 0.2], []],
+...     },
+...     mass=0.105,
+... )
+>>> muons.fields
+['rho', 'phi', 'eta']
+>>> muons.mass
+<Array [[0.105, 0.105], []] type='2 * var * float64'>
+>>> muons.E
+<Array [[11.3, 22.6], []] type='2 * var * float64'>
+```
+
+This avoids allocating a redundant per-element coordinate column while keeping full 4D behavior (including `.E`, invariant mass additions, and Numba JIT compilation). Spatial rotations preserve the parameter cleanly; projections such as `.to_3D()` drop it; operations that change proper time per vector (such as `+` or `.scale(...)`) materialize the temporal field automatically.
+
 Awkward Arrays can be used in [Numba-compiled functions](https://numba.pydata.org/), including those that contain vectors.
 
 ```{eval-rst}
