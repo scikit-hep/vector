@@ -150,6 +150,45 @@ def test_truediv():
         a1 / a2
 
 
+@pytest.mark.parametrize(
+    ("ufunc", "args", "expected"),
+    [
+        (numpy.add, (a1, a2), (11, 25)),
+        (numpy.subtract, (a1, a2), (-9, -15)),
+        (numpy.multiply, (a1, 3), (3, 15)),
+        (numpy.multiply, (3, a1), (3, 15)),
+        (numpy.true_divide, (a1, 2), (0.5, 2.5)),
+        (numpy.negative, (a1,), (-1, -5)),
+        (numpy.positive, (a1,), (1, 5)),
+    ],
+)
+def test_vector_ufunc_out_where(ufunc, args, expected):
+    # Store the momentum components in reverse order to check matching by name.
+    out = vector.array([(-3, -4)] * 4, dtype=[("py", float), ("px", float)])
+    result = ufunc(*args, out=out, where=[True, False, False, False])
+    assert out.px.tolist() == [expected[0], -4, -4, -4]
+    assert out.py.tolist() == [expected[1], -3, -3, -3]
+    assert result is out
+
+
+def test_vector_ufunc_out_casting():
+    v = vector.array({"px": [1.25], "py": [2.75]})
+    out = vector.array([(0, 0)], dtype=[("x", int), ("y", int)])
+    with pytest.raises(TypeError):
+        numpy.multiply(v, 2, out=out)
+    assert numpy.multiply(v, 2, out=out, casting="unsafe") is out
+    assert out.tolist() == [(2, 5)]
+
+
+def test_inplace_ufunc_preserves_alias():
+    v = vector.array({"x": [1, 2], "y": [3, 4]})
+    alias = v
+    v += v
+    v *= 2
+    assert v is alias
+    assert alias.tolist() == [(4, 12), (8, 16)]
+
+
 def test_pow():
     assert v1**2 == pytest.approx(1**2 + 5**2)
     with pytest.raises(TypeError):

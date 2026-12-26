@@ -1025,11 +1025,6 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
             and isinstance(inputs[1], Vector)
         ):
             result = inputs[0].add(inputs[1])
-            for output in outputs:
-                assert output.dtype.names is not None
-                for name in output.dtype.names:
-                    output[name] = result[name]  # type: ignore[index]
-            return result
 
         elif (
             ufunc is numpy.subtract
@@ -1038,11 +1033,6 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
             and isinstance(inputs[1], Vector)
         ):
             result = inputs[0].subtract(inputs[1])
-            for output in outputs:
-                assert output.dtype.names is not None
-                for name in output.dtype.names:
-                    output[name] = result[name]  # type: ignore[index]
-            return result
 
         elif (
             ufunc is numpy.multiply
@@ -1051,11 +1041,6 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
             and not isinstance(inputs[1], Vector)
         ):
             result = inputs[0].scale(inputs[1])
-            for output in outputs:
-                assert output.dtype.names is not None
-                for name in output.dtype.names:
-                    output[name] = result[name]  # type: ignore[index]
-            return result
 
         elif (
             ufunc is numpy.multiply
@@ -1064,11 +1049,6 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
             and isinstance(inputs[1], Vector)
         ):
             result = inputs[1].scale(inputs[0])
-            for output in outputs:
-                assert output.dtype.names is not None
-                for name in output.dtype.names:
-                    output[name] = result[name]  # type: ignore[index]
-            return result
 
         elif (
             ufunc is numpy.negative
@@ -1076,18 +1056,13 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
             and isinstance(inputs[0], Vector)
         ):
             result = inputs[0].scale(-1)
-            for output in outputs:
-                assert output.dtype.names is not None
-                for name in output.dtype.names:
-                    output[name] = result[name]  # type: ignore[index]
-            return result
 
         elif (
             ufunc is numpy.positive
             and len(inputs) == 1
             and isinstance(inputs[0], Vector)
         ):
-            return inputs[0]
+            result = inputs[0]
 
         elif (
             ufunc is numpy.true_divide
@@ -1096,11 +1071,6 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
             and not isinstance(inputs[1], Vector)
         ):
             result = inputs[0].scale(1 / inputs[1])
-            for output in outputs:
-                assert output.dtype.names is not None
-                for name in output.dtype.names:
-                    output[name] = result[name]  # type: ignore[index]
-            return result
 
         elif (
             ufunc is numpy.power
@@ -1191,6 +1161,21 @@ class VectorNumpy(Vector, GetItem):  # noqa: PLW1641
 
         else:
             return NotImplemented
+
+        if not outputs:
+            return result
+
+        (output,) = outputs
+        assert output.dtype.names is not None
+        # Structured array assignment matches fields by position. Select them
+        # in the destination's order before applying the mask.
+        numpy.copyto(
+            numpy.asarray(output),
+            numpy.asarray(result)[list(output.dtype.names)],
+            where=kwargs.get("where", True),
+            casting=kwargs.get("casting", "same_kind"),
+        )
+        return output
 
     def __array_function__(
         self, func: typing.Any, types: typing.Any, args: typing.Any, kwargs: typing.Any
