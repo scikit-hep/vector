@@ -37,3 +37,34 @@ def test_necessary_columns():
     # So, even if one asks for "pt", "phi" and "rho" are as well in order to build the vector class in the first place.
     # (the same argument holds true for all other vector classes)
     assert cols == frozenset({"phi", "rho"})
+
+
+def test_fixed_mass():
+    raw = ak.zip(
+        {
+            "extra": [[1, 2], []],
+            "pt": [[10.0, 20.0], []],
+            "phi": [[0.1, 0.2], []],
+            "eta": [[0.5, -0.5], []],
+        },
+        with_name="Momentum4D",
+        parameters={"mass": 0.105},
+    )
+    dak_vec = vector.Array(dak.from_awkward(raw, npartitions=1))
+    assert isinstance(dak_vec, dak.Array)
+    assert isinstance(dak_vec._meta, vector.backends.awkward.MomentumArray4D)
+    assert dak_vec.mass.compute().tolist() == [[0.105, 0.105], []]
+    assert ak.all(ak.isclose(dak_vec.E.compute(), vector.Array(raw).E))
+
+    cols = next(iter(dak.report_necessary_columns(dak_vec.E).values()))
+    assert cols == frozenset({"eta", "phi", "pt"})
+
+    plain = dak.from_awkward(
+        ak.zip({"pt": [[10.0]], "phi": [[0.1]], "eta": [[0.5]]}), npartitions=1
+    )
+    zipped = vector.zip(
+        {"pt": plain["pt"], "phi": plain["phi"], "eta": plain["eta"]}, mass=0.105
+    )
+    assert isinstance(zipped._meta, vector.backends.awkward.MomentumArray4D)
+    assert zipped.mass.compute().tolist() == [[0.105]]
+    assert zipped.rotateZ(0.1).compute().layout.purelist_parameter("tau") == 0.105

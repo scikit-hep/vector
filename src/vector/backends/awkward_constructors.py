@@ -5,13 +5,16 @@
 
 from __future__ import annotations
 
-__lazy_modules__ = {"numpy", "typing", "vector._methods"}
+__lazy_modules__ = {"numbers", "numpy", "typing", "vector._methods"}
 
+import numbers
 import typing
 
 import numpy
 
 from vector._methods import _check_coordinate_names
+
+_TEMPORAL_KWARG_NAMES = ("t", "E", "e", "energy", "tau", "M", "m", "mass")
 
 
 def _recname(is_momentum: bool, dimension: int) -> str:
@@ -19,21 +22,48 @@ def _recname(is_momentum: bool, dimension: int) -> str:
     return f"{name}{dimension}D"
 
 
+def _coerce_temporal_scalar(key: str, value: typing.Any) -> float:
+    """Validate a scalar temporal constructor argument and coerce it to float."""
+    if isinstance(value, (bool, numpy.bool_)) or not isinstance(value, numbers.Real):
+        raise TypeError(
+            f"temporal coordinate {key!r} must be a real scalar number, "
+            f"got {type(value).__name__}: {value!r}"
+        )
+    return float(value)
+
+
 def _check_names(
-    projectable: typing.Any, fieldnames: typing.Iterable[str]
-) -> tuple[str, dict[str, typing.Any]]:
+    projectable: typing.Any,
+    fieldnames: typing.Iterable[str],
+    temporal: typing.Mapping[str, typing.Any] | None = None,
+) -> tuple[str, dict[str, typing.Any], dict[str, float] | None]:
     """
-    Determines the record name and the columns of an array of vectors from its
-    field names, allowing fields that are not coordinates to be carried along.
+    Determines the record name, column arrays, and optional scalar temporal
+    record parameter for an array of vectors from its field names (and optional
+    scalar temporal keyword arguments), allowing non-coordinate fields to be
+    carried along.
     """
+    temporal_values: dict[str, float] = {}
+    if temporal:
+        for key, value in temporal.items():
+            if value is not None:
+                temporal_values[key] = _coerce_temporal_scalar(key, value)
+
+    field_tuple = tuple(fieldnames)
     is_momentum, dimension, coordinates, extra = _check_coordinate_names(
-        tuple(fieldnames), allow_extra=True
+        field_tuple + tuple(temporal_values), allow_extra=True
     )
 
-    columns = {generic: projectable[given] for generic, given in coordinates}
+    columns: dict[str, typing.Any] = {}
+    parameters: dict[str, float] = {}
+    for generic, given in coordinates:
+        if given in temporal_values:
+            parameters[generic] = temporal_values[given]
+        else:
+            columns[generic] = projectable[given]
     columns.update((name, projectable[name]) for name in extra)
 
-    return _recname(is_momentum, dimension), columns
+    return _recname(is_momentum, dimension), columns, parameters or None
 
 
 def _is_type_safe(array_type: typing.Any) -> None:
@@ -76,7 +106,10 @@ def Array(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
     Constructs an Awkward Array of vectors, whose type is determined by the fields
     of the record array (which may be nested within lists or other non-record structures).
 
-    All allowed signatures for ``ak.Array`` can be used in this function.
+    All allowed signatures for ``ak.Array`` can be used in this function, plus
+    optional scalar temporal keyword arguments (``t``, ``E``, ``e``, ``energy``,
+    ``tau``, ``M``, ``m``, ``mass``) that store a fixed temporal coordinate in
+    the record node's parameters instead of materializing a per-element field.
 
     The array must contain records with the following combinations of field names:
 
@@ -130,6 +163,10 @@ def Array(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
     import vector
     import vector.backends.awkward
 
+    temporal_kwargs = {
+        key: kwargs.pop(key) for key in tuple(kwargs) if key in _TEMPORAL_KWARG_NAMES
+    }
+
     # convert plain Python/NumPy containers (lists, dicts of columns, ndarrays)
     # to an ak.Array, but pass through arrays that are already ak.Array or are
     # foreign array types (e.g. dask_awkward arrays), which must not be coerced.
@@ -144,21 +181,48 @@ def Array(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
 
     fields = awkward.fields(akarray)
 
-    recname, columns = _check_names(akarray, fields)
+    if not any(v is not None for v in temporal_kwargs.values()) and not any(
+        f in _TEMPORAL_KWARG_NAMES for f in fields
+    ):
+        layout = getattr(akarray, "layout", None)
+        if layout is not None:
+            for key in _TEMPORAL_KWARG_NAMES:
+                existing = layout.purelist_parameter(key)
+                if existing is not None:
+                    temporal_kwargs[key] = existing
+
+    recname, columns, parameters = _check_names(akarray, fields, temporal_kwargs)
 
     return awkward.with_name(
-        awkward.zip(columns, depth_limit=akarray.layout.purelist_depth),
+        awkward.zip(
+            columns, depth_limit=akarray.layout.purelist_depth, parameters=parameters
+        ),
         recname,
         behavior=vector.backends.awkward.behavior,
     )
 
 
-def zip(arrays: dict[str, typing.Any], depth_limit: int | None = None) -> typing.Any:
+def zip(
+    arrays: dict[str, typing.Any],
+    depth_limit: int | None = None,
+    *,
+    t: float | None = None,
+    E: float | None = None,
+    e: float | None = None,
+    energy: float | None = None,
+    tau: float | None = None,
+    M: float | None = None,
+    m: float | None = None,
+    mass: float | None = None,
+) -> typing.Any:
     """
     Constructs an Awkward Array of vectors, whose type is determined by the fields
     of the record array (which may be nested within lists or other non-record structures).
 
-    This function accepts a subset of ``ak.zip``'s arguments.
+    This function accepts a subset of ``ak.zip``'s arguments, plus optional scalar
+    temporal keyword arguments (``t``, ``E``, ``e``, ``energy``, ``tau``, ``M``,
+    ``m``, ``mass``) that store a fixed temporal coordinate in the record node's
+    parameters instead of materializing a per-element coordinate field.
 
     Args:
 
@@ -168,8 +232,17 @@ def zip(arrays: dict[str, typing.Any], depth_limit: int | None = None) -> typing
         depth_limit (None or int): If None, attempt to fully broadcast the
             ``array`` to all levels. If an int, limit the number of dimensions
             that get broadcasted. The minimum value is ``1``, for no broadcasting.
+        t (None or float): Optional fixed scalar ``t`` coordinate.
+        E (None or float): Optional fixed scalar ``E`` coordinate.
+        e (None or float): Optional fixed scalar ``e`` coordinate.
+        energy (None or float): Optional fixed scalar energy coordinate.
+        tau (None or float): Optional fixed scalar ``tau`` coordinate.
+        M (None or float): Optional fixed scalar ``M`` coordinate.
+        m (None or float): Optional fixed scalar ``m`` coordinate.
+        mass (None or float): Optional fixed scalar mass coordinate.
 
-    The array must contain records with the following combinations of field names:
+    The array must contain records with the following combinations of field names
+    (or 3D spatial field names combined with one scalar temporal keyword argument):
 
     - (2D) ``x``, ``y``
     - (2D) ``rho``, ``phi``
@@ -220,7 +293,20 @@ def zip(arrays: dict[str, typing.Any], depth_limit: int | None = None) -> typing
     if not isinstance(arrays, dict):
         raise TypeError("argument passed to vector.zip must be a dictionary")
 
-    recname, columns = _check_names(arrays, arrays)
+    recname, columns, parameters = _check_names(
+        arrays,
+        arrays,
+        {
+            "t": t,
+            "E": E,
+            "e": e,
+            "energy": energy,
+            "tau": tau,
+            "M": M,
+            "m": m,
+            "mass": mass,
+        },
+    )
 
     behavior = None
     if not vector._awkward_registered:
@@ -230,5 +316,6 @@ def zip(arrays: dict[str, typing.Any], depth_limit: int | None = None) -> typing
         columns,
         depth_limit=depth_limit,
         with_name=recname,
+        parameters=parameters,
         behavior=behavior,
     )

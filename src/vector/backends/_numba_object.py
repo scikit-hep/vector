@@ -12,6 +12,7 @@ Every function should be made usable in Numba.
 
 from __future__ import annotations
 
+import functools
 import operator
 
 import numba
@@ -939,6 +940,28 @@ def make_TemporalObjectTau(v):
 @numba.jit(nopython=True)
 def make_TemporalObjectTau_zero(v):
     return TemporalObjectTau(0.0)
+
+
+@functools.lru_cache(maxsize=64)
+def make_TemporalObjectT_constant(value: float):
+    """Build a Numba-compiled getter returning a fixed ``TemporalObjectT``."""
+
+    @numba.jit(nopython=True)
+    def f(v):
+        return TemporalObjectT(value)
+
+    return f
+
+
+@functools.lru_cache(maxsize=64)
+def make_TemporalObjectTau_constant(value: float):
+    """Build a Numba-compiled getter returning a fixed ``TemporalObjectTau``."""
+
+    @numba.jit(nopython=True)
+    def f(v):
+        return TemporalObjectTau(value)
+
+    return f
 
 
 make_coordobject = {
