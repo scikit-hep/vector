@@ -397,8 +397,14 @@ def _toarrays(
     if not isinstance(result, tuple):
         istuple = False
         result = (result,)
+    # Operations on zero-dimensional arrays return NumPy scalars. Preserve
+    # their dtype so integer results can be written back with same_kind.
     result = tuple(
-        x if isinstance(x, numpy.ndarray) else numpy.array([x], numpy.float64)
+        x
+        if isinstance(x, numpy.ndarray)
+        else numpy.array(
+            [x], x.dtype if isinstance(x, numpy.generic) else numpy.float64
+        )
         for x in result
     )
     if istuple:

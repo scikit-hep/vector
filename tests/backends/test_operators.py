@@ -189,6 +189,21 @@ def test_inplace_ufunc_preserves_alias():
     assert alias.tolist() == [(4, 12), (8, 16)]
 
 
+@pytest.mark.parametrize("y_dtype", [numpy.int64, numpy.float32])
+def test_inplace_ufunc_zero_dimensional(y_dtype):
+    # The first component cannot make a round trip through float64.
+    x = 2**53 + 1
+    v = vector.array({"x": numpy.array(x), "y": numpy.array(3, dtype=y_dtype)})
+    alias = v
+    v += v
+    assert v is alias
+    assert v.shape == ()
+    assert v.x.item() == 2 * x
+    assert v.y.item() == 6
+    with pytest.raises(TypeError):
+        v *= 0.5
+
+
 def test_pow():
     assert v1**2 == pytest.approx(1**2 + 5**2)
     with pytest.raises(TypeError):
