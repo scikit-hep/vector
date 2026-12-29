@@ -116,6 +116,13 @@ class _lib:
             return val1
         return numpy.copysign(val1, val2)
 
+    def true_divide(
+        self, val1: sympy.Expr | float, val2: sympy.Expr | float
+    ) -> sympy.Expr | float:
+        if isinstance(val1, sympy.Expr) or isinstance(val2, sympy.Expr):
+            return val1 / val2
+        return numpy.true_divide(val1, val2)
+
     @property
     def inf(self) -> sympy.Expr:
         return sympy.oo
