@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import numpy
 import pytest
 
 import vector.backends.numpy
@@ -62,3 +63,36 @@ def test():
             assert out.y == pytest.approx(5.0645264890330015)
             assert out.z == pytest.approx(6.575280903871835)
             assert out.t == pytest.approx(9.138547120755076)
+
+
+@pytest.mark.parametrize("energy", [25.0, -25.0])
+@pytest.mark.parametrize("target", ["xyzt", "xyztau"])
+@pytest.mark.parametrize(
+    "coords", ["xyzt", "xythetat", "xyetat", "rhophizt", "rhophithetat", "rhophietat"]
+)
+def test_boost_p4_signed_energy(energy, target, coords):
+    vec = vector.obj(x=1.0, y=2.0, z=3.0, t=4.0)
+    p4 = vector.obj(px=2.0, py=3.0, pz=6.0, E=energy)
+    expected = vec.boost_beta3(p4.to_beta3())
+    booster = getattr(p4, "to_" + coords)()
+    out = getattr(vec, "to_" + target)().boost_p4(booster)
+    assert (out.x, out.y, out.z, out.t) == pytest.approx(
+        (expected.x, expected.y, expected.z, expected.t)
+    )
+
+
+def test_boost_p4_signed_energy_array():
+    # A simultaneous sign flip preserves velocity. A booster at rest is identity.
+    vec = vector.obj(x=0.0, y=0.0, z=0.0, t=4.0)
+    p4 = vector.array(
+        {
+            "px": [3.0, -3.0, 0.0],
+            "py": [0.0] * 3,
+            "pz": [0.0] * 3,
+            "E": [5.0, -5.0, -5.0],
+        }
+    )
+    out = vec.boost(p4)
+    numpy.testing.assert_allclose(out.x, [3.0, 3.0, 0.0])
+    numpy.testing.assert_allclose(out.t, [5.0, 5.0, 4.0])
+    numpy.testing.assert_allclose(vec.boostCM_of_p4(p4).x, [-3.0, -3.0, 0.0])
