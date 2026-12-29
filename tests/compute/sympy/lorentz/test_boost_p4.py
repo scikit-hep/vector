@@ -13,7 +13,8 @@ sympy = pytest.importorskip("sympy")
 
 pytestmark = pytest.mark.sympy
 
-x, y, z, t, px, py, pz, M = sympy.symbols("x y z t px py pz M", real=True)
+x, y, z, t, px, py, pz = sympy.symbols("x y z t px py pz", real=True)
+M = sympy.Symbol("M", positive=True)
 values = {x: 1, y: 2, z: 3, t: 4, px: 5, py: 6, pz: 7, M: 15}
 
 
@@ -97,3 +98,13 @@ def test():
             assert out.y.subs(values).evalf() == pytest.approx(5.0645264890330015)
             assert out.z.subs(values).evalf() == pytest.approx(6.575280903871835)
             assert out.t.subs(values).evalf() == pytest.approx(9.138547120755076)
+
+
+def test_boost_p4_signed_energy():
+    energy = sympy.Symbol("energy", real=True)
+    zero = sympy.Integer(0)
+    vec = vector.VectorSympy4D(x=zero, y=zero, z=zero, t=sympy.Integer(4))
+    p4 = vector.MomentumSympy4D(px=sympy.Integer(3), py=zero, pz=zero, E=energy)
+    out = vec.boost_p4(p4)
+    assert out.x.subs(energy, -5) == -3
+    assert out.t.subs(energy, -5) == 5
