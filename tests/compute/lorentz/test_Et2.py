@@ -5,8 +5,11 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
+import vector
 import vector.backends.object
 
 
@@ -116,3 +119,13 @@ def test_rhophi_eta_tau():
         vector.backends.object.TemporalObjectTau(16.583123951777),
     )
     assert vec.Et2 == pytest.approx(80)
+
+
+@pytest.mark.parametrize("coords", [{"px": 0.0, "py": 0.0}, {"pt": 0.0, "phi": 0.0}])
+@pytest.mark.parametrize("pz", [0.0, 0])
+@pytest.mark.parametrize("E", [5.0, -5.0, 0.0, 5])
+def test_at_rest_nan(coords, pz, E):
+    vec = vector.obj(**coords, pz=pz, E=E)
+    arr = vector.array({k: [v] for k, v in {**coords, "pz": pz, "E": E}.items()})
+    assert math.isnan(vec.Et2)
+    assert math.isnan(arr.Et2[0])
